@@ -5,7 +5,7 @@ from espn_api.football import League
 from dotenv import load_dotenv
 
 # --- Translation Function ---
-def get_descriptive_matchup_type(raw_type, week, reg_season_count, away_manager_id, prev_home_label, prev_away_label):
+def get_descriptive_matchup_type(raw_type, week, reg_season_count, away_manager_id, prev_home_label, prev_away_label, is_paired_bye=False):
     if raw_type == 'NONE':
         return 'Regular Season'
         
@@ -13,7 +13,7 @@ def get_descriptive_matchup_type(raw_type, week, reg_season_count, away_manager_
     
     if raw_type in ['WINNERS_BRACKET', 'WINNERS_LADDER']:
         if playoff_week_num == 1:
-            if away_manager_id is None:
+            if away_manager_id is None or is_paired_bye:
                 return 'Bye Week'
             else:
                 return 'Wild Card'
@@ -105,7 +105,46 @@ for league_id in league_ids:
         print(f"Failed to fetch box scores for Week {week}: {e}")
         continue
 
-    for matchup in box_scores:
+    # Combine Playoff Week 1 Bye Week teams (#1 and #2 seeds) into a single exhibition matchup
+    playoff_week_num = week - league.settings.reg_season_count
+    bye_matchups = []
+    processed_box_scores = []
+
+    for m in box_scores:
+        raw_m_type = getattr(m, 'matchup_type', 'NONE')
+        if playoff_week_num == 1 and raw_m_type in ['WINNERS_BRACKET', 'WINNERS_LADDER'] and not getattr(m, 'away_team', None):
+            bye_matchups.append(m)
+        else:
+            processed_box_scores.append((m, False))
+
+    if len(bye_matchups) == 2:
+        # Sort by final regular season standing/seed so #1 seed is Home and #2 seed is Away
+        def get_team_seed(bm):
+            t_id = bm.home_team.team_id if bm.home_team else None
+            mgr_id = team_to_manager_id.get(t_id)
+            if mgr_id:
+                cursor.execute("""
+                    SELECT seed FROM vffl.vw_standings
+                    WHERE season_year = %s AND league_id = %s AND week = %s AND manager_id = %s
+                    LIMIT 1;
+                """, (year, league_id, league.settings.reg_season_count, mgr_id))
+                r = cursor.fetchone()
+                if r and r[0] is not None:
+                    return r[0]
+            return getattr(bm.home_team, 'standing', 99)
+
+        bye_matchups.sort(key=get_team_seed)
+        seed1_m, seed2_m = bye_matchups[0], bye_matchups[1]
+        seed1_m.away_team = seed2_m.home_team
+        seed1_m.away_score = seed2_m.home_score
+        seed1_m.away_projected = getattr(seed2_m, 'home_projected', 0.0)
+        seed1_m.away_lineup = getattr(seed2_m, 'home_lineup', [])
+        processed_box_scores.append((seed1_m, True))
+    else:
+        for bm in bye_matchups:
+            processed_box_scores.append((bm, True))
+
+    for matchup, is_paired_bye in processed_box_scores:
         home_team = matchup.home_team
         away_team = matchup.away_team
 
@@ -147,8 +186,18 @@ for league_id in league_ids:
             league.settings.reg_season_count, 
             away_manager_id,
             prev_home_label,
-            prev_away_label
+            prev_away_label,
+            is_paired_bye
         )
+
+        # If this is a paired Bye Week matchup, clean up any old un-paired (away_manager_id IS NULL) rows first
+        if is_paired_bye and home_manager_id and away_manager_id:
+            cursor.execute("""
+                DELETE FROM vffl.matchups
+                WHERE season_year = %s AND league_id = %s AND week = %s
+                AND away_manager_id IS NULL
+                AND home_manager_id IN (%s, %s);
+            """, (year, league_id, week, home_manager_id, away_manager_id))
 
         # Level 1: Matchup Upsert Logic (Orientation Agnostic)
         cursor.execute("""

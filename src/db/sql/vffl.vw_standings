@@ -220,6 +220,19 @@ WITH
         FROM
             vffl.baseline_standings
     ),
+    reg_season_final_week AS (
+        SELECT
+            matchups.season_year,
+            matchups.league_id,
+            max(matchups.week) AS last_reg_week
+        FROM
+            vffl.matchups
+        WHERE
+            matchups.matchup_type = 'Regular Season'
+        GROUP BY
+            matchups.season_year,
+            matchups.league_id
+    ),
     combined_standings AS (
         SELECT
             ranked_standings.season_year,
@@ -295,11 +308,22 @@ SELECT
                 cs.week
         ),
         '-'::text
-    ) AS streak
+    ) AS streak,
+    CASE
+        WHEN rsfw.last_reg_week IS NOT NULL
+        AND cs.week > rsfw.last_reg_week THEN COALESCE(reg_final.standing, cs.standing)::integer
+        ELSE cs.standing::integer
+    END AS seed
 FROM
     combined_standings cs
     JOIN vffl.leagues l ON cs.league_id = l.league_id
     JOIN vffl.managers m ON cs.manager_id = m.id
     LEFT JOIN vffl.teams t ON cs.manager_id = t.manager_id
     AND cs.league_id = t.league_id
-    AND cs.season_year = t.season_year;
+    AND cs.season_year = t.season_year
+    LEFT JOIN reg_season_final_week rsfw ON cs.season_year = rsfw.season_year
+    AND cs.league_id = rsfw.league_id
+    LEFT JOIN ranked_standings reg_final ON cs.season_year = reg_final.season_year
+    AND cs.league_id = reg_final.league_id
+    AND cs.manager_id = reg_final.manager_id
+    AND reg_final.week = rsfw.last_reg_week;

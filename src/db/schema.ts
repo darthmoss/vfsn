@@ -145,6 +145,7 @@ export const vfflVwStandings = vffl.view("vw_standings", {
   managerName: text("manager_name"),
   teamName: varchar("team_name", { length: 255 }),
   streak: text("streak"),
+  seed: integer("seed"),
 }).existing();
 
 export const vfflStandings = vfflVwStandings;

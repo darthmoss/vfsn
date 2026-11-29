@@ -508,6 +508,7 @@ export const MOCK_RED_STANDINGS: StandingsRow[] = [
     managerName: "Aimee G",
     teamName: "Aimee's Astounding Team",
     streak: "W3",
+    seed: 1,
   },
   {
     seasonYear: 2026,
@@ -528,6 +529,7 @@ export const MOCK_RED_STANDINGS: StandingsRow[] = [
     managerName: "Nick G",
     teamName: "Chiefin’ Ain’t Easy",
     streak: "W2",
+    seed: 2,
   },
   {
     seasonYear: 2026,
@@ -548,6 +550,7 @@ export const MOCK_RED_STANDINGS: StandingsRow[] = [
     managerName: "Camden V",
     teamName: "The Price is Right",
     streak: "W1",
+    seed: 3,
   },
   {
     seasonYear: 2026,
@@ -568,6 +571,7 @@ export const MOCK_RED_STANDINGS: StandingsRow[] = [
     managerName: "Eric C",
     teamName: "Per My Last Touchdown",
     streak: "W1",
+    seed: 4,
   },
   {
     seasonYear: 2026,
@@ -588,6 +592,7 @@ export const MOCK_RED_STANDINGS: StandingsRow[] = [
     managerName: "Rhonda B",
     teamName: "Griddy in the City",
     streak: "L1",
+    seed: 5,
   },
   {
     seasonYear: 2026,
@@ -608,6 +613,7 @@ export const MOCK_RED_STANDINGS: StandingsRow[] = [
     managerName: "jay s",
     teamName: "Kenosha Kickers",
     streak: "L1",
+    seed: 6,
   },
   {
     seasonYear: 2026,
@@ -628,6 +634,7 @@ export const MOCK_RED_STANDINGS: StandingsRow[] = [
     managerName: "Philip C",
     teamName: "Philthy Animals",
     streak: "W1",
+    seed: 7,
   },
   {
     seasonYear: 2026,
@@ -648,6 +655,7 @@ export const MOCK_RED_STANDINGS: StandingsRow[] = [
     managerName: "Matt M",
     teamName: "Molasses Jones",
     streak: "W1",
+    seed: 8,
   },
   {
     seasonYear: 2026,
@@ -668,6 +676,7 @@ export const MOCK_RED_STANDINGS: StandingsRow[] = [
     managerName: "Abigail C",
     teamName: "Cooper’s Troopers",
     streak: "L2",
+    seed: 9,
   },
   {
     seasonYear: 2026,
@@ -688,6 +697,7 @@ export const MOCK_RED_STANDINGS: StandingsRow[] = [
     managerName: "Luke H",
     teamName: "Team Huffman",
     streak: "L3",
+    seed: 10,
   },
 ];
 
@@ -711,6 +721,7 @@ export const MOCK_BLACK_STANDINGS: StandingsRow[] = [
     managerName: "Lauren B",
     teamName: "Sunday Scaries and Chardonnay",
     streak: "W4",
+    seed: 1,
   },
   {
     seasonYear: 2026,
@@ -731,6 +742,7 @@ export const MOCK_BLACK_STANDINGS: StandingsRow[] = [
     managerName: "Cameron C",
     teamName: "Cameron Callahan",
     streak: "W2",
+    seed: 2,
   },
   {
     seasonYear: 2026,
@@ -751,6 +763,7 @@ export const MOCK_BLACK_STANDINGS: StandingsRow[] = [
     managerName: "Brian H",
     teamName: "Brian's DG Dawgs",
     streak: "L1",
+    seed: 3,
   },
   {
     seasonYear: 2026,
@@ -771,6 +784,7 @@ export const MOCK_BLACK_STANDINGS: StandingsRow[] = [
     managerName: "Emily K",
     teamName: "Emily's Empire",
     streak: "W2",
+    seed: 4,
   },
   {
     seasonYear: 2026,
@@ -791,6 +805,7 @@ export const MOCK_BLACK_STANDINGS: StandingsRow[] = [
     managerName: "Clarissa h",
     teamName: "Clarissa's Cool Team",
     streak: "W1",
+    seed: 5,
   },
   {
     seasonYear: 2026,
@@ -811,6 +826,7 @@ export const MOCK_BLACK_STANDINGS: StandingsRow[] = [
     managerName: "Matt M",
     teamName: "Gover the Goal Line",
     streak: "L1",
+    seed: 6,
   },
   {
     seasonYear: 2026,
@@ -831,6 +847,7 @@ export const MOCK_BLACK_STANDINGS: StandingsRow[] = [
     managerName: "Tim P",
     teamName: "The Kobayashi Maru",
     streak: "L2",
+    seed: 7,
   },
   {
     seasonYear: 2026,
@@ -851,6 +868,7 @@ export const MOCK_BLACK_STANDINGS: StandingsRow[] = [
     managerName: "Greg R",
     teamName: "Greg's Great Team",
     streak: "L1",
+    seed: 8,
   },
   {
     seasonYear: 2026,
@@ -871,6 +889,7 @@ export const MOCK_BLACK_STANDINGS: StandingsRow[] = [
     managerName: "Allen K",
     teamName: "Dirty Birds Special",
     streak: "W1",
+    seed: 9,
   },
   {
     seasonYear: 2026,
@@ -891,6 +910,7 @@ export const MOCK_BLACK_STANDINGS: StandingsRow[] = [
     managerName: "Nathan R",
     teamName: "Purple Reign",
     streak: "L4",
+    seed: 10,
   },
 ];
 
