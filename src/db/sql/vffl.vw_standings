@@ -1,63 +1,141 @@
 WITH
+    active_week_cutoff AS (
+        SELECT
+            leagues.season_year,
+            leagues.league_id,
+            CASE
+                WHEN EXTRACT(
+                    ISODOW
+                    FROM
+                        (CURRENT_TIMESTAMP AT TIME ZONE 'America/New_York')
+                ) = 2 THEN leagues.current_week - 1
+                ELSE leagues.current_week
+            END AS active_week,
+            (
+                EXTRACT(
+                    ISODOW
+                    FROM
+                        (CURRENT_TIMESTAMP AT TIME ZONE 'America/New_York')
+                ) = 2
+            ) AS is_tuesday
+        FROM
+            vffl.leagues
+    ),
     team_games AS (
         SELECT
             matchups.season_year,
             matchups.league_id,
             matchups.week,
             matchups.home_manager_id AS manager_id,
-            matchups.home_score AS pf,
-            matchups.away_score AS pa,
             CASE
+                WHEN awc.season_year IS NOT NULL
+                AND matchups.week = awc.active_week
+                AND NOT awc.is_tuesday THEN 0::real
+                ELSE matchups.home_score
+            END AS pf,
+            CASE
+                WHEN awc.season_year IS NOT NULL
+                AND matchups.week = awc.active_week
+                AND NOT awc.is_tuesday THEN 0::real
+                ELSE matchups.away_score
+            END AS pa,
+            CASE
+                WHEN awc.season_year IS NOT NULL
+                AND matchups.week = awc.active_week
+                AND NOT awc.is_tuesday THEN 0
                 WHEN matchups.home_score > matchups.away_score THEN 1
                 ELSE 0
             END AS wk_wins,
             CASE
+                WHEN awc.season_year IS NOT NULL
+                AND matchups.week = awc.active_week
+                AND NOT awc.is_tuesday THEN 0
                 WHEN matchups.home_score < matchups.away_score THEN 1
                 ELSE 0
             END AS wk_losses,
             CASE
+                WHEN awc.season_year IS NOT NULL
+                AND matchups.week = awc.active_week
+                AND NOT awc.is_tuesday THEN 0
                 WHEN matchups.home_score = matchups.away_score THEN 1
                 ELSE 0
             END AS wk_ties,
             CASE
+                WHEN awc.season_year IS NOT NULL
+                AND matchups.week = awc.active_week
+                AND NOT awc.is_tuesday THEN NULL::text
                 WHEN matchups.home_score > matchups.away_score THEN 'W'
                 WHEN matchups.home_score < matchups.away_score THEN 'L'
                 ELSE 'T'
             END AS outcome
         FROM
             vffl.matchups
+            LEFT JOIN active_week_cutoff awc ON matchups.season_year = awc.season_year
+            AND matchups.league_id = awc.league_id
         WHERE
             matchups.home_score IS NOT NULL
+            AND (
+                awc.season_year IS NULL
+                OR matchups.week <= awc.active_week
+            )
         UNION ALL
         SELECT
             matchups.season_year,
             matchups.league_id,
             matchups.week,
             matchups.away_manager_id AS manager_id,
-            matchups.away_score AS pf,
-            matchups.home_score AS pa,
             CASE
+                WHEN awc.season_year IS NOT NULL
+                AND matchups.week = awc.active_week
+                AND NOT awc.is_tuesday THEN 0::real
+                ELSE matchups.away_score
+            END AS pf,
+            CASE
+                WHEN awc.season_year IS NOT NULL
+                AND matchups.week = awc.active_week
+                AND NOT awc.is_tuesday THEN 0::real
+                ELSE matchups.home_score
+            END AS pa,
+            CASE
+                WHEN awc.season_year IS NOT NULL
+                AND matchups.week = awc.active_week
+                AND NOT awc.is_tuesday THEN 0
                 WHEN matchups.away_score > matchups.home_score THEN 1
                 ELSE 0
             END AS wk_wins,
             CASE
+                WHEN awc.season_year IS NOT NULL
+                AND matchups.week = awc.active_week
+                AND NOT awc.is_tuesday THEN 0
                 WHEN matchups.away_score < matchups.home_score THEN 1
                 ELSE 0
             END AS wk_losses,
             CASE
+                WHEN awc.season_year IS NOT NULL
+                AND matchups.week = awc.active_week
+                AND NOT awc.is_tuesday THEN 0
                 WHEN matchups.away_score = matchups.home_score THEN 1
                 ELSE 0
             END AS wk_ties,
             CASE
+                WHEN awc.season_year IS NOT NULL
+                AND matchups.week = awc.active_week
+                AND NOT awc.is_tuesday THEN NULL::text
                 WHEN matchups.away_score > matchups.home_score THEN 'W'
                 WHEN matchups.away_score < matchups.home_score THEN 'L'
                 ELSE 'T'
             END AS outcome
         FROM
             vffl.matchups
+            LEFT JOIN active_week_cutoff awc ON matchups.season_year = awc.season_year
+            AND matchups.league_id = awc.league_id
         WHERE
             matchups.away_score IS NOT NULL
             AND matchups.away_manager_id IS NOT NULL
+            AND (
+                awc.season_year IS NULL
+                OR matchups.week <= awc.active_week
+            )
     ),
     streak_groups AS (
         SELECT
@@ -136,16 +214,19 @@ WITH
                 ORDER BY
                     streak_groups.week
             ) AS points_against,
-            streak_groups.outcome || row_number() OVER (
-                PARTITION BY
-                    streak_groups.league_id,
-                    streak_groups.manager_id,
-                    streak_groups.outcome,
-                    streak_groups.streak_group
-                ORDER BY
-                    streak_groups.season_year,
-                    streak_groups.week
-            ) AS streak
+            CASE
+                WHEN streak_groups.outcome IS NOT NULL THEN streak_groups.outcome || row_number() OVER (
+                    PARTITION BY
+                        streak_groups.league_id,
+                        streak_groups.manager_id,
+                        streak_groups.outcome,
+                        streak_groups.streak_group
+                    ORDER BY
+                        streak_groups.season_year,
+                        streak_groups.week
+                )
+                ELSE NULL::text
+            END AS streak
         FROM
             streak_groups
     ),
@@ -285,14 +366,29 @@ SELECT
     cs.diff,
     cs.avg_diff,
     (
-        lag (cs.standing) OVER (
-            PARTITION BY
-                cs.season_year,
-                cs.league_id,
-                cs.manager_id
-            ORDER BY
-                cs.week
-        ) - cs.standing
+        CASE
+            WHEN awc.season_year IS NOT NULL
+            AND cs.week = awc.active_week
+            AND NOT awc.is_tuesday THEN lag (
+                cs.standing,
+                2
+            ) OVER (
+                PARTITION BY
+                    cs.season_year,
+                    cs.league_id,
+                    cs.manager_id
+                ORDER BY
+                    cs.week
+            )
+            ELSE lag (cs.standing) OVER (
+                PARTITION BY
+                    cs.season_year,
+                    cs.league_id,
+                    cs.manager_id
+                ORDER BY
+                    cs.week
+            )
+        END - cs.standing
     )::integer AS standing_diff,
     l.name AS league_name,
     (m.first_name || ' ') || "left" (m.last_name, 1) AS manager_name,
@@ -318,6 +414,8 @@ FROM
     combined_standings cs
     JOIN vffl.leagues l ON cs.league_id = l.league_id
     JOIN vffl.managers m ON cs.manager_id = m.id
+    LEFT JOIN active_week_cutoff awc ON cs.season_year = awc.season_year
+    AND cs.league_id = awc.league_id
     LEFT JOIN vffl.teams t ON cs.manager_id = t.manager_id
     AND cs.league_id = t.league_id
     AND cs.season_year = t.season_year

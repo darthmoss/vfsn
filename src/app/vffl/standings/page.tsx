@@ -44,6 +44,7 @@ async function resolveSeasonAndWeekContext(
 ): Promise<{
   seasonYear: number;
   week: number;
+  effectiveCompletedWeek: number;
   leagueId: number | null;
   seasonOptions: number[];
   weekOptions: number[];
@@ -134,9 +135,17 @@ async function resolveSeasonAndWeekContext(
       : (dbWeeks[dbWeeks.length - 1] ?? 1);
   }
 
+  // When viewing the active in-progress week (Wed–Mon), exclude the selected week from cumulative calculations (Weeks 1..N-1).
+  // On Tuesday (when the active week is complete) or for any historical week, include through Week N.
+  const effectiveCompletedWeek =
+    seasonYear === defaultSeason && week >= defaultWeek && !isTuesday
+      ? Math.max(0, defaultWeek - 1)
+      : week;
+
   return {
     seasonYear,
     week,
+    effectiveCompletedWeek,
     leagueId,
     seasonOptions,
     weekOptions,
@@ -190,8 +199,17 @@ export default async function StandingsPage({
     ? Number.parseInt(resolvedParams.week, 10)
     : undefined;
 
-  const { seasonYear, week, seasonOptions, weekOptions } =
-    await resolveSeasonAndWeekContext(dbLeagueName, parsedSeason, parsedWeek);
+  const {
+    seasonYear,
+    week,
+    effectiveCompletedWeek,
+    seasonOptions,
+    weekOptions,
+  } = await resolveSeasonAndWeekContext(
+    dbLeagueName,
+    parsedSeason,
+    parsedWeek
+  );
 
   let standingsRows: StandingsRow[] = [];
   const teamMatchupsMap: Record<string, MatchupRow[]> = {};
@@ -220,7 +238,7 @@ export default async function StandingsPage({
         .where(
           and(
             eq(vfflVwMatchups.seasonYear, seasonYear),
-            lte(vfflVwMatchups.week, week),
+            lte(vfflVwMatchups.week, effectiveCompletedWeek),
             eq(vfflVwMatchups.leagueName, dbLeagueName)
           )
         )
@@ -263,7 +281,7 @@ export default async function StandingsPage({
           and(
             eq(vfflDivAllPlayMatchups.seasonYear, seasonYear),
             gt(vfflDivAllPlayMatchups.week, 0),
-            lte(vfflDivAllPlayMatchups.week, week),
+            lte(vfflDivAllPlayMatchups.week, effectiveCompletedWeek),
             eq(vfflDivAllPlayMatchups.leagueName, dbLeagueName)
           )
         ),
@@ -314,7 +332,7 @@ export default async function StandingsPage({
           and(
             eq(vfflOverallAllPlayMatchups.seasonYear, seasonYear),
             gt(vfflOverallAllPlayMatchups.week, 0),
-            lte(vfflOverallAllPlayMatchups.week, week)
+            lte(vfflOverallAllPlayMatchups.week, effectiveCompletedWeek)
           )
         ),
     ]);
@@ -395,13 +413,13 @@ export default async function StandingsPage({
           viewMode={activeView}
           teamMatchupsMap={teamMatchupsMap}
           seasonYear={seasonYear}
-          week={week}
+          week={effectiveCompletedWeek}
         />
 
         {activeView === "DIV" && (
           <AllPlayMatrix
             title="Div All-Play Record"
-            subtitle={`${activeDivision} • Cumulative Head-to-Head Through Week ${week}`}
+            subtitle={`${activeDivision} • Cumulative Head-to-Head Through Week ${effectiveCompletedWeek}`}
             managers={matrixManagers}
             recordsMap={matrixRecordsMap}
           />
@@ -410,7 +428,7 @@ export default async function StandingsPage({
         {activeView === "VFFL" && (
           <AllPlayMatrix
             title="VFFL All-Play Record"
-            subtitle={`All 20 Teams • Cumulative Head-to-Head Through Week ${week}`}
+            subtitle={`All 20 Teams • Cumulative Head-to-Head Through Week ${effectiveCompletedWeek}`}
             managers={matrixManagers}
             recordsMap={matrixRecordsMap}
           />

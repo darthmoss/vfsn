@@ -1,37 +1,92 @@
 WITH
+    active_week_cutoff AS (
+        SELECT
+            leagues.season_year,
+            leagues.league_id,
+            CASE
+                WHEN EXTRACT(
+                    ISODOW
+                    FROM
+                        (CURRENT_TIMESTAMP AT TIME ZONE 'America/New_York')
+                ) = 2 THEN leagues.current_week - 1
+                ELSE leagues.current_week
+            END AS active_week,
+            (
+                EXTRACT(
+                    ISODOW
+                    FROM
+                        (CURRENT_TIMESTAMP AT TIME ZONE 'America/New_York')
+                ) = 2
+            ) AS is_tuesday
+        FROM
+            vffl.leagues
+    ),
     weekly_outcomes AS (
         SELECT
             overall_all_play_matchups.season_year,
             overall_all_play_matchups.home_league_id AS league_id,
             overall_all_play_matchups.week,
             overall_all_play_matchups.home_mgr_id AS manager_id,
-            sum(overall_all_play_matchups.home_fpts) AS wk_pf,
-            sum(overall_all_play_matchups.away_fpts) AS wk_pa,
-            sum(
-                CASE
-                    WHEN overall_all_play_matchups.diff > 0::double precision THEN 1
-                    ELSE 0
-                END
-            ) AS wk_wins,
-            sum(
-                CASE
-                    WHEN overall_all_play_matchups.diff < 0::double precision THEN 1
-                    ELSE 0
-                END
-            ) AS wk_losses,
-            sum(
-                CASE
-                    WHEN overall_all_play_matchups.diff = 0::double precision THEN 1
-                    ELSE 0
-                END
-            ) AS wk_ties
+            CASE
+                WHEN awc.season_year IS NOT NULL
+                AND overall_all_play_matchups.week = awc.active_week
+                AND NOT awc.is_tuesday THEN 0::real
+                ELSE sum(overall_all_play_matchups.home_fpts)
+            END AS wk_pf,
+            CASE
+                WHEN awc.season_year IS NOT NULL
+                AND overall_all_play_matchups.week = awc.active_week
+                AND NOT awc.is_tuesday THEN 0::real
+                ELSE sum(overall_all_play_matchups.away_fpts)
+            END AS wk_pa,
+            CASE
+                WHEN awc.season_year IS NOT NULL
+                AND overall_all_play_matchups.week = awc.active_week
+                AND NOT awc.is_tuesday THEN 0::bigint
+                ELSE sum(
+                    CASE
+                        WHEN overall_all_play_matchups.diff > 0::double precision THEN 1
+                        ELSE 0
+                    END
+                )
+            END AS wk_wins,
+            CASE
+                WHEN awc.season_year IS NOT NULL
+                AND overall_all_play_matchups.week = awc.active_week
+                AND NOT awc.is_tuesday THEN 0::bigint
+                ELSE sum(
+                    CASE
+                        WHEN overall_all_play_matchups.diff < 0::double precision THEN 1
+                        ELSE 0
+                    END
+                )
+            END AS wk_losses,
+            CASE
+                WHEN awc.season_year IS NOT NULL
+                AND overall_all_play_matchups.week = awc.active_week
+                AND NOT awc.is_tuesday THEN 0::bigint
+                ELSE sum(
+                    CASE
+                        WHEN overall_all_play_matchups.diff = 0::double precision THEN 1
+                        ELSE 0
+                    END
+                )
+            END AS wk_ties
         FROM
             vffl.overall_all_play_matchups
+            LEFT JOIN active_week_cutoff awc ON overall_all_play_matchups.season_year = awc.season_year
+            AND overall_all_play_matchups.home_league_id = awc.league_id
+        WHERE
+            awc.season_year IS NULL
+            OR overall_all_play_matchups.week <= awc.active_week
         GROUP BY
             overall_all_play_matchups.season_year,
             overall_all_play_matchups.home_league_id,
             overall_all_play_matchups.week,
-            overall_all_play_matchups.home_mgr_id
+            overall_all_play_matchups.home_mgr_id,
+            awc.season_year,
+            awc.active_week,
+            awc.is_tuesday
     ),
     cumulative_outcomes AS (
         SELECT
@@ -224,14 +279,29 @@ SELECT
     cs.diff,
     cs.avg_diff,
     (
-        lag (cs.standing) OVER (
-            PARTITION BY
-                cs.season_year,
-                cs.league_id,
-                cs.manager_id
-            ORDER BY
-                cs.week
-        ) - cs.standing
+        CASE
+            WHEN awc.season_year IS NOT NULL
+            AND cs.week = awc.active_week
+            AND NOT awc.is_tuesday THEN lag (
+                cs.standing,
+                2
+            ) OVER (
+                PARTITION BY
+                    cs.season_year,
+                    cs.league_id,
+                    cs.manager_id
+                ORDER BY
+                    cs.week
+            )
+            ELSE lag (cs.standing) OVER (
+                PARTITION BY
+                    cs.season_year,
+                    cs.league_id,
+                    cs.manager_id
+                ORDER BY
+                    cs.week
+            )
+        END - cs.standing
     )::integer AS standing_diff,
     l.name AS league_name,
     (m.first_name || ' ') || "left" (m.last_name, 1) AS manager_name,
@@ -242,6 +312,8 @@ FROM
     combined_standings cs
     JOIN vffl.leagues l ON cs.league_id = l.league_id
     JOIN vffl.managers m ON cs.manager_id = m.id
+    LEFT JOIN active_week_cutoff awc ON cs.season_year = awc.season_year
+    AND cs.league_id = awc.league_id
     LEFT JOIN vffl.teams t ON cs.manager_id = t.manager_id
     AND cs.league_id = t.league_id
     AND cs.season_year = t.season_year;
