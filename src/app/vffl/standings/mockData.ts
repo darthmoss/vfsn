@@ -31,6 +31,9 @@ export type OverallAllPlayMatchupRow = InferSelectModel<
 
 export type StandingsViewMode = "H2H" | "DIV" | "VFFL";
 
+/** Page-level view toggle: the three standings tables plus the Playoff Bracket. */
+export type StandingsPageView = StandingsViewMode | "PLAYOFFS";
+
 export interface MatrixManagerMeta {
   key: string;
   managerId: number;

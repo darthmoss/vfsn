@@ -12,6 +12,8 @@ interface SeasonWeekBadgeProps {
   interactive?: boolean;
   seasonOptions?: number[];
   weekOptions?: number[];
+  /** Hide the week display/dropdown (e.g., season-wide views like the Playoff Bracket). */
+  showWeek?: boolean;
 }
 
 export default function SeasonWeekBadge({
@@ -22,6 +24,7 @@ export default function SeasonWeekBadge({
   interactive = false,
   seasonOptions = [],
   weekOptions = [],
+  showWeek = true,
 }: SeasonWeekBadgeProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -198,10 +201,10 @@ export default function SeasonWeekBadge({
             </span>
           )}
 
-          <span className="opacity-30 font-light">|</span>
+          {showWeek && <span className="opacity-30 font-light">|</span>}
 
           {/* Week Display or Custom Listbox Dropdown */}
-          {interactive ? (
+          {!showWeek ? null : interactive ? (
             <div className="relative">
               <button
                 type="button"

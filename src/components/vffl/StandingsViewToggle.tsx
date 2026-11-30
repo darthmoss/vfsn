@@ -1,34 +1,44 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import type { StandingsViewMode } from "@/app/vffl/standings/mockData";
+import type { StandingsPageView } from "@/app/vffl/standings/mockData";
 import { triggerVfsnFilterLoading } from "./BroadcastLoader";
 
 interface StandingsViewToggleProps {
-  activeView: StandingsViewMode;
+  activeView: StandingsPageView;
   subtitle?: string;
 }
 
 const VIEW_OPTIONS: {
-  id: StandingsViewMode;
+  id: StandingsPageView;
   label: string;
   description: string;
+  loadingLabel: string;
 }[] = [
   {
     id: "H2H",
     label: "H2H",
     description: "Head-to-Head Division Standings",
+    loadingLabel: "Loading H2H Standings...",
   },
   {
     id: "DIV",
     label: "DIV",
     description: "Division All-Play Standings",
+    loadingLabel: "Loading DIV Standings...",
   },
   {
     id: "VFFL",
     label: "VFFL",
     description: "VFFL Overall All-Play Standings",
+    loadingLabel: "Loading VFFL Standings...",
+  },
+  {
+    id: "PLAYOFFS",
+    label: "Playoffs",
+    description: "Road to the Title",
+    loadingLabel: "Loading Playoff Bracket...",
   },
 ];
 
@@ -40,13 +50,16 @@ export default function StandingsViewToggle({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [selectedView, setSelectedView] =
-    useState<StandingsViewMode>(activeView);
+    useState<StandingsPageView>(activeView);
+  const [syncedView, setSyncedView] = useState<StandingsPageView>(activeView);
 
-  useEffect(() => {
+  // Sync optimistic selection with the server-resolved view during render.
+  if (syncedView !== activeView) {
+    setSyncedView(activeView);
     setSelectedView(activeView);
-  }, [activeView]);
+  }
 
-  const handleSelectView = (view: StandingsViewMode) => {
+  const handleSelectView = (view: StandingsPageView) => {
     setSelectedView(view);
     const currentStr = searchParams.toString();
     const params = new URLSearchParams(currentStr);
@@ -54,10 +67,11 @@ export default function StandingsViewToggle({
     const nextStr = params.toString();
     if (nextStr === currentStr) return;
 
+    const meta = VIEW_OPTIONS.find((opt) => opt.id === view);
     triggerVfsnFilterLoading(
       nextStr,
       currentStr,
-      `Loading ${view} Standings...`
+      meta?.loadingLabel ?? `Loading ${view} Standings...`
     );
     router.push(`${pathname}?${nextStr}`, { scroll: false });
   };

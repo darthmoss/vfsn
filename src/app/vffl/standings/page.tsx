@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lte } from "drizzle-orm";
 import { db } from "@/db";
 import {
   vfflDivAllPlayMatchups,
@@ -16,15 +16,29 @@ import StandingsViewToggle from "@/components/vffl/StandingsViewToggle";
 import StandingsTable from "@/components/vffl/StandingsTable";
 import AllPlayMatrix from "@/components/vffl/AllPlayMatrix";
 import BroadcastLoader from "@/components/vffl/BroadcastLoader";
+import PlayoffBracket from "@/components/vffl/playoffs/PlayoffBracket";
+import PlayoffUndercard from "@/components/vffl/playoffs/PlayoffUndercard";
+import RoundRobinBoard from "@/components/vffl/playoffs/RoundRobinBoard";
+import NonPlayoffGames from "@/components/vffl/playoffs/NonPlayoffGames";
 import type { DivisionKey } from "@/app/vffl/current-week/mockData";
 import {
   getManagerInitials,
+  type H2HStandingsRow,
   type MatchupRow,
   type MatrixManagerMeta,
   type MatrixRecordCell,
+  type StandingsPageView,
   type StandingsRow,
   type StandingsViewMode,
 } from "./mockData";
+import {
+  PLAYOFF_MATCHUP_TYPES,
+  ROUND_ROBIN_MATCHUP_TYPES,
+  buildPlayoffBracket,
+  getPlayoffStartWeek,
+  type PlayoffBracketData,
+  type PlayoffMatchupRecord,
+} from "./playoffs";
 
 export const dynamic = "force-dynamic";
 
@@ -152,6 +166,64 @@ async function resolveSeasonAndWeekContext(
   };
 }
 
+/**
+ * Load seeds (H2H standings at the final regular-season week, or the latest completed
+ * week when the regular season is still in progress) plus all postseason/round-robin
+ * matchups for one division, then assemble the bracket model.
+ */
+async function loadPlayoffBracket(
+  seasonYear: number,
+  dbLeagueName: string,
+  leagueId: number | null,
+  completedWeek: number
+): Promise<PlayoffBracketData> {
+  const lastRegWeek = getPlayoffStartWeek(seasonYear) - 1;
+  const seedWeekTarget = Math.max(0, Math.min(lastRegWeek, completedWeek));
+
+  const [standingRows, matchups] = await Promise.all([
+    db
+      .select()
+      .from(vfflVwStandings)
+      .where(
+        and(
+          eq(vfflVwStandings.seasonYear, seasonYear),
+          eq(vfflVwStandings.leagueName, dbLeagueName),
+          lte(vfflVwStandings.week, seedWeekTarget)
+        )
+      )
+      .orderBy(desc(vfflVwStandings.week), asc(vfflVwStandings.standing)),
+    leagueId !== null
+      ? db
+          .select()
+          .from(vfflMatchups)
+          .where(
+            and(
+              eq(vfflMatchups.seasonYear, seasonYear),
+              eq(vfflMatchups.leagueId, leagueId),
+              inArray(vfflMatchups.matchupType, [
+                ...PLAYOFF_MATCHUP_TYPES,
+                ...ROUND_ROBIN_MATCHUP_TYPES,
+              ])
+            )
+          )
+          .orderBy(asc(vfflMatchups.week), asc(vfflMatchups.id))
+      : Promise.resolve([] as PlayoffMatchupRecord[]),
+  ]);
+
+  const seedWeek = standingRows[0]?.week ?? seedWeekTarget;
+  const seedRows: H2HStandingsRow[] = standingRows.filter(
+    (r) => r.week === seedWeek
+  );
+
+  return buildPlayoffBracket({
+    seasonYear,
+    seedRows,
+    matchups,
+    completedWeek,
+    seedWeek,
+  });
+}
+
 function buildMatrixManagers(rows: StandingsRow[]): MatrixManagerMeta[] {
   return rows.map((row, idx) => {
     const key = `${row.leagueId ?? "lg"}-${row.managerId ?? idx}`;
@@ -189,20 +261,26 @@ export default async function StandingsPage({
   const dbLeagueName = DB_LEAGUE_NAME_MAP[activeDivision];
 
   const rawView = (resolvedParams.view ?? "H2H").toUpperCase();
-  const activeView: StandingsViewMode =
-    rawView === "DIV" || rawView === "VFFL" ? rawView : "H2H";
+  const activeView: StandingsPageView =
+    rawView === "DIV" || rawView === "VFFL" || rawView === "PLAYOFFS"
+      ? rawView
+      : "H2H";
+  const isPlayoffsView = activeView === "PLAYOFFS";
 
   const parsedSeason = resolvedParams.season
     ? Number.parseInt(resolvedParams.season, 10)
     : undefined;
-  const parsedWeek = resolvedParams.week
-    ? Number.parseInt(resolvedParams.week, 10)
-    : undefined;
+  // The Playoff Bracket spans the whole postseason, so it ignores any selected week.
+  const parsedWeek =
+    resolvedParams.week && !isPlayoffsView
+      ? Number.parseInt(resolvedParams.week, 10)
+      : undefined;
 
   const {
     seasonYear,
     week,
     effectiveCompletedWeek,
+    leagueId,
     seasonOptions,
     weekOptions,
   } = await resolveSeasonAndWeekContext(
@@ -215,8 +293,16 @@ export default async function StandingsPage({
   const teamMatchupsMap: Record<string, MatchupRow[]> = {};
   let matrixManagers: MatrixManagerMeta[] = [];
   const matrixRecordsMap: Record<string, MatrixRecordCell> = {};
+  let playoffBracket: PlayoffBracketData | null = null;
 
-  if (activeView === "H2H") {
+  if (isPlayoffsView) {
+    playoffBracket = await loadPlayoffBracket(
+      seasonYear,
+      dbLeagueName,
+      leagueId,
+      effectiveCompletedWeek
+    );
+  } else if (activeView === "H2H") {
     const [h2hRows, divisionMatchups] = await Promise.all([
       db
         .select()
@@ -373,6 +459,7 @@ export default async function StandingsPage({
           interactive
           seasonOptions={seasonOptions}
           weekOptions={weekOptions}
+          showWeek={!isPlayoffsView}
         />
 
         {activeView !== "VFFL" ? (
@@ -398,7 +485,7 @@ export default async function StandingsPage({
         )}
       </header>
 
-      {/* 2. Standings View Mode Toggles (H2H | DIV | VFFL) */}
+      {/* 2. Standings View Mode Toggles (H2H | DIV | VFFL | Playoffs) */}
       <StandingsViewToggle
         activeView={activeView}
         subtitle={
@@ -406,15 +493,49 @@ export default async function StandingsPage({
         }
       />
 
-      {/* 3 & 4. Broadcast Loader Wrapper around Standings Table & All-Play Matrix */}
+      {/* 3 & 4. Broadcast Loader Wrapper around Standings Table & All-Play Matrix (or Playoff Bracket) */}
       <BroadcastLoader>
-        <StandingsTable
-          rows={standingsRows}
-          viewMode={activeView}
-          teamMatchupsMap={teamMatchupsMap}
-          seasonYear={seasonYear}
-          week={effectiveCompletedWeek}
-        />
+        {playoffBracket ? (
+          playoffBracket.hasSeeds ? (
+            <>
+              <PlayoffBracket
+                data={playoffBracket}
+                divisionLabel={activeDivision}
+              />
+              <PlayoffUndercard
+                moneyGame={playoffBracket.moneyGame}
+                consolation={playoffBracket.consolation}
+              />
+              {playoffBracket.roundRobin && (
+                <RoundRobinBoard data={playoffBracket.roundRobin} />
+              )}
+              {playoffBracket.nonPlayoffWeeks && (
+                <NonPlayoffGames weeks={playoffBracket.nonPlayoffWeeks} />
+              )}
+            </>
+          ) : (
+            <section
+              aria-label="Playoff Bracket"
+              className="w-full rounded-[12px] border border-[var(--vfsn-border)] p-6 shadow-[0_4px_20px_rgba(0,0,0,0.25)] text-center text-sm font-semibold"
+              style={{
+                backgroundColor: "var(--nav-background, var(--vfsn-surface))",
+                color: "var(--nav-text, var(--vfsn-text))",
+              }}
+            >
+              <span className="opacity-70">
+                No playoff bracket for the {activeDivision} in {seasonYear}.
+              </span>
+            </section>
+          )
+        ) : (
+          <StandingsTable
+            rows={standingsRows}
+            viewMode={activeView as StandingsViewMode}
+            teamMatchupsMap={teamMatchupsMap}
+            seasonYear={seasonYear}
+            week={effectiveCompletedWeek}
+          />
+        )}
 
         {activeView === "DIV" && (
           <AllPlayMatrix
