@@ -29,6 +29,7 @@ You are an expert Next.js (App Router) and Tailwind CSS developer building the V
 * **Relaxed Spacing:** Maintain a modern, minimalist feel. Use generous negative space (`gap-8` to `gap-12`) between stacked containers and columns to prevent the UI from feeling cramped.
 * **Tailwind v4 Global CSS Integrity:** Never add unlayered `* { margin: 0; padding: 0; }` resets or legacy `@tailwind` v3 directives to `globals.css`; always preserve `@import "tailwindcss";` and `overflow-x: clip` on `html, body` so Tailwind v4 `@layer utilities` spacing (`gap-10`, `p-6`) and `sticky` sidebars work without conflict.
 * **Widescreen Table Column Proportions:** In full-width (`max-w-[1800px]`) tables—especially tables containing `<td colSpan>` group banner rows—always use inline `style={{ tableLayout: "fixed", width: "100%" }}` paired with an explicit `<colgroup>` whose `<col>` widths use pure percentages summing to `100%` (never mix `px` and `%` in `<colgroup>`, and never leave the `Team` column unconstrained or truncated).
+* **Visual Geometry Check for Bracket/Connector Grids:** Whenever building CSS Grid connector lines (`ElbowConnector`, `ByeConnector`, multi-row spans), inspect the rendered layout in a real browser viewport rather than relying on SSR HTML/text checks alone.
 
 ## Data Contracts & VFFL Formatting (Strict Enforcement)
 * Do NOT hallucinate data shapes or use arbitrary dummy arrays.
@@ -52,6 +53,9 @@ You are an expert Next.js (App Router) and Tailwind CSS developer building the V
 * **Sync Optimistic Tab/Filter State During Render:** Never call `setState` inside `useEffect` to sync a server prop (triggers `react-hooks/set-state-in-effect`); compare against a `synced*` state value during render instead.
 * **Deduplicate Season-Keyed View Rows:** Always deduplicate or composite-key rows from `vw_manager_season_history` by `(season_year, league_id)`, as a manager can appear in multiple divisions in the same year.
 * **Verify DB Position & Rate Definitions:** Confirm exact `position` string literals (e.g., `D/ST` vs `DST`) and view rate formulas (e.g., `pass_yds / pass_cmp` vs `pass_att`) against `src/db/sql/` or a quick query before finalizing filters and labels.
+* **Verify Historical Rule Cutoffs Before Coding:** Never infer historical league format rules (playoff start weeks, round-robin vs. ESPN-default schedules) from `vffl.matchups.matchup_type` strings alone; confirm season-by-season rule cutoffs with the user and centralize them in one typed helper.
+* **No Redundant Column-Context Labels on Cards:** When cards are grouped under a round or week column header (e.g., `Week 15`), never repeat that same week/round string as the card's title; use a distinct matchup role label instead.
+* **Confirm Flavor Copy Before Shipping:** Never invent unrequested editorial badges, tags, or banter copy (such as `"Dead Last"` or subtitle slogans) without confirming with the user first.
 
 ## Design System & Theming (Refer to "VFFL" File)
 * **No Hardcoded Hex Values:** The VFSN platform utilizes a dynamic theme selector that injects specific NFL team colors into the DOM. You must never hardcode hex colors (like `#0A0A0C` or `#FF1E27`).

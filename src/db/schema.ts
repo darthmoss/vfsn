@@ -749,6 +749,21 @@ export const vfflWeeklyRecaps = vffl.table("weekly_recaps", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+// Weekly Podcast Episodes (audio files stored in Cloudflare R2)
+export const vfflPodcasts = vffl.table("podcasts", {
+  id: serial("id").primaryKey(),
+  seasonYear: integer("season_year").notNull(),
+  week: integer("week"),
+  title: varchar("title", { length: 255 }).notNull(),
+  url: text("url").notNull(),
+  durationSeconds: integer("duration_seconds").notNull(),
+  r2Key: text("r2_key").notNull().unique(),
+  mimeType: varchar("mime_type", { length: 50 }).default("audio/mpeg").notNull(),
+  episodeNumber: integer("episode_number"),
+  publishedAt: timestamp("published_at").defaultNow().notNull(),
+  episodeType: varchar("episode_type", { length: 50 }).default("weekly").notNull(),
+});
+
 // -----------------------------------------------------------------------------
 // Manager Profiles Views
 // -----------------------------------------------------------------------------

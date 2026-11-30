@@ -1,0 +1,16 @@
+CREATE TABLE IF NOT EXISTS vffl.podcasts (
+  id SERIAL PRIMARY KEY,
+  season_year INTEGER NOT NULL,
+  week INTEGER,
+  title VARCHAR(255) NOT NULL,
+  url TEXT NOT NULL,
+  duration_seconds INTEGER NOT NULL,
+  r2_key TEXT NOT NULL UNIQUE,
+  mime_type VARCHAR(50) NOT NULL DEFAULT 'audio/mpeg',
+  episode_number INTEGER,
+  published_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  episode_type VARCHAR(50) NOT NULL DEFAULT 'weekly'
+);
+
+CREATE INDEX IF NOT EXISTS idx_vffl_podcasts_season_week
+  ON vffl.podcasts (season_year DESC, week DESC, published_at DESC);
