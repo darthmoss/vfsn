@@ -1,5 +1,6 @@
 import type { InferSelectModel } from "@/app/vffl/current-week/mockData";
 import {
+  vfflPodcasts,
   vfflVwDivPowerRankings,
   vfflVwMatchups,
   vfflVwStandings,
@@ -17,6 +18,7 @@ export type {
 };
 
 export type WeeklyRecapRow = InferSelectModel<typeof vfflWeeklyRecaps>;
+export type PodcastRow = InferSelectModel<typeof vfflPodcasts>;
 export type WeeklyPropsRow = InferSelectModel<typeof vfflVwWeeklyProps>;
 export type StandingsRow = InferSelectModel<typeof vfflVwStandings>;
 export type MatchupRow = InferSelectModel<typeof vfflVwMatchups>;

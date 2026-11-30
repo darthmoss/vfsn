@@ -3,6 +3,7 @@ import { db } from "@/db";
 import {
   vfflLeagues,
   vfflMatchups,
+  vfflPodcasts,
   vfflVwDivPowerRankings,
   vfflVwMatchups,
   vfflVwStandings,
@@ -12,6 +13,7 @@ import {
 import SeasonWeekBadge from "@/components/vffl/SeasonWeekBadge";
 import BroadcastLoader from "@/components/vffl/BroadcastLoader";
 import WeeklyRecapArticle from "@/components/vffl/WeeklyRecapArticle";
+import WeeklyRecapPodcastPlayer from "@/components/vffl/WeeklyRecapPodcastPlayer";
 import WeeklyRecapToc from "@/components/vffl/WeeklyRecapToc";
 import {
   MOCK_BLACK_POWER_RANKINGS,
@@ -24,6 +26,7 @@ import {
   type DivPowerRankingsRow,
   type DivisionRecapBundle,
   type MatchupRow,
+  type PodcastRow,
   type StandingsRow,
   type WeeklyPropsRow,
   type WeeklyRecapRow,
@@ -199,7 +202,7 @@ export default async function WeeklyRecapsPage({
   const { seasonYear, week, seasonOptions, weekOptions } =
     await resolveSeasonAndWeekContext(parsedSeason, parsedWeek);
 
-  const [recapRows, propsRows, standingsRows, matchupsRows, powerRows] =
+  const [recapRows, podcastRows, propsRows, standingsRows, matchupsRows, powerRows] =
     await Promise.all([
       db
         .select()
@@ -212,6 +215,19 @@ export default async function WeeklyRecapsPage({
         )
         .limit(1)
         .catch((): WeeklyRecapRow[] => []),
+      db
+        .select()
+        .from(vfflPodcasts)
+        .where(
+          and(
+            eq(vfflPodcasts.seasonYear, seasonYear),
+            eq(vfflPodcasts.week, week),
+            eq(vfflPodcasts.episodeType, "weekly")
+          )
+        )
+        .orderBy(desc(vfflPodcasts.publishedAt), desc(vfflPodcasts.id))
+        .limit(1)
+        .catch((): PodcastRow[] => []),
       db
         .select()
         .from(vfflVwWeeklyProps)
@@ -270,6 +286,7 @@ export default async function WeeklyRecapsPage({
 
   const activeRecapRow: WeeklyRecapRow | null =
     recapRows[0] ?? (useMockFallback ? MOCK_WEEKLY_RECAP_ROW : null);
+  const activePodcastRow: PodcastRow | null = podcastRows[0] ?? null;
 
   const redProps =
     propsRows.filter((r) => isRedLeague(r.leagueName)).length > 0
@@ -341,8 +358,8 @@ export default async function WeeklyRecapsPage({
 
   return (
     <div className="w-full max-w-[1800px] mx-auto px-[50px] py-8 flex flex-col gap-10 text-[var(--vfsn-text)]">
-      {/* 1. Top-Left Header Component: Interactive Season & Week Dropdown Badge */}
-      <header className="w-full flex flex-row items-center justify-between gap-8 pb-6 border-b border-[var(--vfsn-border)]">
+      {/* 1. Top Header Component: Interactive Season & Week Dropdown Badge + Themed Podcast Audio Player */}
+      <header className="w-full flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-[var(--vfsn-border)]">
         <SeasonWeekBadge
           seasonYear={seasonYear}
           week={week}
@@ -351,6 +368,13 @@ export default async function WeeklyRecapsPage({
           interactive
           seasonOptions={seasonOptions}
           weekOptions={weekOptions}
+        />
+
+        <WeeklyRecapPodcastPlayer
+          key={`podcast-${seasonYear}-${week}`}
+          podcast={activePodcastRow}
+          seasonYear={seasonYear}
+          week={week}
         />
       </header>
 
