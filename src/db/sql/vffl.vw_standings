@@ -278,6 +278,23 @@ WITH
                     ) DESC,
                     cumulative_outcomes.points_for DESC
             ) AS standing,
+            row_number() OVER (
+                PARTITION BY
+                    cumulative_outcomes.season_year,
+                    cumulative_outcomes.league_id,
+                    cumulative_outcomes.week
+                ORDER BY
+                    (
+                        (
+                            cumulative_outcomes.wins::numeric + cumulative_outcomes.ties::numeric * 0.5
+                        ) / NULLIF(
+                            cumulative_outcomes.wins + cumulative_outcomes.losses + cumulative_outcomes.ties,
+                            0
+                        )::numeric
+                    ) DESC,
+                    cumulative_outcomes.points_for DESC,
+                    cumulative_outcomes.manager_id ASC
+            ) AS rn,
             cumulative_outcomes.streak
         FROM
             cumulative_outcomes
@@ -305,7 +322,10 @@ WITH
         SELECT
             matchups.season_year,
             matchups.league_id,
-            max(matchups.week) AS last_reg_week
+            CASE
+                WHEN matchups.season_year <= 2025 THEN 14
+                ELSE COALESCE(max(matchups.week), 13)
+            END AS last_reg_week
         FROM
             vffl.matchups
         WHERE
@@ -313,6 +333,87 @@ WITH
         GROUP BY
             matchups.season_year,
             matchups.league_id
+    ),
+    playoff_math AS (
+        SELECT
+            rs.season_year,
+            rs.league_id,
+            rs.week,
+            rs.manager_id,
+            rs.rn,
+            (rs.wins::numeric + rs.ties::numeric * 0.5) AS eff_wins,
+            GREATEST(
+                0,
+                (
+                    CASE
+                        WHEN rs.season_year <= 2025 THEN 14
+                        ELSE COALESCE(l.reg_season_count, 13)
+                    END
+                ) - (rs.wins + rs.losses + rs.ties)
+            )::numeric AS games_rem,
+            (rs.wins::numeric + rs.ties::numeric * 0.5) + GREATEST(
+                0,
+                (
+                    CASE
+                        WHEN rs.season_year <= 2025 THEN 14
+                        ELSE COALESCE(l.reg_season_count, 13)
+                    END
+                ) - (rs.wins + rs.losses + rs.ties)
+            )::numeric AS max_wins
+        FROM
+            ranked_standings rs
+            JOIN vffl.leagues l ON rs.league_id = l.league_id
+    ),
+    playoff_benchmarks AS (
+        SELECT
+            season_year,
+            league_id,
+            week,
+            MAX(CASE WHEN rn = 3 THEN max_wins END) AS seed3_max_wins,
+            MAX(CASE WHEN rn = 6 THEN eff_wins END) AS seed6_eff_wins,
+            MAX(CASE WHEN rn = 6 THEN max_wins END) AS seed6_max_wins,
+            MAX(CASE WHEN rn = 7 THEN max_wins END) AS seed7_max_wins
+        FROM
+            playoff_math
+        GROUP BY
+            season_year,
+            league_id,
+            week
+    ),
+    playoff_status AS (
+        SELECT
+            pm.season_year,
+            pm.league_id,
+            pm.week,
+            pm.manager_id,
+            CASE
+                WHEN pm.games_rem = 0 THEN
+                    CASE
+                        WHEN pm.rn <= 2 THEN 'Bye'::text
+                        WHEN pm.rn <= 6 THEN 'Playoffs'::text
+                        ELSE 'Eliminated'::text
+                    END
+                WHEN pm.rn <= 2 AND pm.eff_wins > pb.seed3_max_wins THEN 'Bye'::text
+                WHEN pm.rn <= 6 AND pm.eff_wins > pb.seed7_max_wins THEN 'Playoffs'::text
+                WHEN pm.rn > 6 AND pm.max_wins < pb.seed6_eff_wins THEN 'Eliminated'::text
+                ELSE NULL::text
+            END AS clinch,
+            CASE
+                WHEN pm.games_rem = 0 THEN
+                    CASE
+                        WHEN pm.rn <= 6 THEN 0
+                        ELSE NULL::integer
+                    END
+                WHEN pm.rn <= 6 AND pm.eff_wins > pb.seed7_max_wins THEN 0
+                WHEN pm.rn > 6 AND pm.max_wins < pb.seed6_eff_wins THEN NULL::integer
+                WHEN pm.rn <= 6 THEN GREATEST(0, floor(pb.seed7_max_wins - pm.eff_wins)::integer + 1)
+                ELSE GREATEST(0, floor(pb.seed6_max_wins - pm.eff_wins)::integer + 1)
+            END AS magic_number
+        FROM
+            playoff_math pm
+            JOIN playoff_benchmarks pb ON pm.season_year = pb.season_year
+            AND pm.league_id = pb.league_id
+            AND pm.week = pb.week
     ),
     combined_standings AS (
         SELECT
@@ -409,7 +510,19 @@ SELECT
         WHEN rsfw.last_reg_week IS NOT NULL
         AND cs.week > rsfw.last_reg_week THEN COALESCE(reg_final.standing, cs.standing)::integer
         ELSE cs.standing::integer
-    END AS seed
+    END AS seed,
+    CASE
+        WHEN cs.week = 0 THEN NULL::text
+        WHEN rsfw.last_reg_week IS NOT NULL
+        AND cs.week > rsfw.last_reg_week THEN ps_reg_final.clinch
+        ELSE ps.clinch
+    END AS clinch,
+    CASE
+        WHEN cs.week = 0 THEN NULL::integer
+        WHEN rsfw.last_reg_week IS NOT NULL
+        AND cs.week > rsfw.last_reg_week THEN ps_reg_final.magic_number
+        ELSE ps.magic_number
+    END AS magic_number
 FROM
     combined_standings cs
     JOIN vffl.leagues l ON cs.league_id = l.league_id
@@ -424,4 +537,12 @@ FROM
     LEFT JOIN ranked_standings reg_final ON cs.season_year = reg_final.season_year
     AND cs.league_id = reg_final.league_id
     AND cs.manager_id = reg_final.manager_id
-    AND reg_final.week = rsfw.last_reg_week;
+    AND reg_final.week = rsfw.last_reg_week
+    LEFT JOIN playoff_status ps ON cs.season_year = ps.season_year
+    AND cs.league_id = ps.league_id
+    AND cs.week = ps.week
+    AND cs.manager_id = ps.manager_id
+    LEFT JOIN playoff_status ps_reg_final ON cs.season_year = ps_reg_final.season_year
+    AND cs.league_id = ps_reg_final.league_id
+    AND cs.manager_id = ps_reg_final.manager_id
+    AND ps_reg_final.week = rsfw.last_reg_week;

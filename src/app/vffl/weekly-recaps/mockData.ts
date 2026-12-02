@@ -511,6 +511,8 @@ export const MOCK_RED_STANDINGS: StandingsRow[] = [
     teamName: "Aimee's Astounding Team",
     streak: "W3",
     seed: 1,
+    clinch: null,
+    magicNumber: null,
   },
   {
     seasonYear: 2026,
@@ -532,6 +534,8 @@ export const MOCK_RED_STANDINGS: StandingsRow[] = [
     teamName: "Chiefin’ Ain’t Easy",
     streak: "W2",
     seed: 2,
+    clinch: null,
+    magicNumber: null,
   },
   {
     seasonYear: 2026,
@@ -553,6 +557,8 @@ export const MOCK_RED_STANDINGS: StandingsRow[] = [
     teamName: "The Price is Right",
     streak: "W1",
     seed: 3,
+    clinch: null,
+    magicNumber: null,
   },
   {
     seasonYear: 2026,
@@ -574,6 +580,8 @@ export const MOCK_RED_STANDINGS: StandingsRow[] = [
     teamName: "Per My Last Touchdown",
     streak: "W1",
     seed: 4,
+    clinch: null,
+    magicNumber: null,
   },
   {
     seasonYear: 2026,
@@ -595,6 +603,8 @@ export const MOCK_RED_STANDINGS: StandingsRow[] = [
     teamName: "Griddy in the City",
     streak: "L1",
     seed: 5,
+    clinch: null,
+    magicNumber: null,
   },
   {
     seasonYear: 2026,
@@ -616,6 +626,8 @@ export const MOCK_RED_STANDINGS: StandingsRow[] = [
     teamName: "Kenosha Kickers",
     streak: "L1",
     seed: 6,
+    clinch: null,
+    magicNumber: null,
   },
   {
     seasonYear: 2026,
@@ -637,6 +649,8 @@ export const MOCK_RED_STANDINGS: StandingsRow[] = [
     teamName: "Philthy Animals",
     streak: "W1",
     seed: 7,
+    clinch: null,
+    magicNumber: null,
   },
   {
     seasonYear: 2026,
@@ -658,6 +672,8 @@ export const MOCK_RED_STANDINGS: StandingsRow[] = [
     teamName: "Molasses Jones",
     streak: "W1",
     seed: 8,
+    clinch: null,
+    magicNumber: null,
   },
   {
     seasonYear: 2026,
@@ -679,6 +695,8 @@ export const MOCK_RED_STANDINGS: StandingsRow[] = [
     teamName: "Cooper’s Troopers",
     streak: "L2",
     seed: 9,
+    clinch: null,
+    magicNumber: null,
   },
   {
     seasonYear: 2026,
@@ -700,6 +718,8 @@ export const MOCK_RED_STANDINGS: StandingsRow[] = [
     teamName: "Team Huffman",
     streak: "L3",
     seed: 10,
+    clinch: null,
+    magicNumber: null,
   },
 ];
 
@@ -724,6 +744,8 @@ export const MOCK_BLACK_STANDINGS: StandingsRow[] = [
     teamName: "Sunday Scaries and Chardonnay",
     streak: "W4",
     seed: 1,
+    clinch: null,
+    magicNumber: null,
   },
   {
     seasonYear: 2026,
@@ -745,6 +767,8 @@ export const MOCK_BLACK_STANDINGS: StandingsRow[] = [
     teamName: "Cameron Callahan",
     streak: "W2",
     seed: 2,
+    clinch: null,
+    magicNumber: null,
   },
   {
     seasonYear: 2026,
@@ -766,6 +790,8 @@ export const MOCK_BLACK_STANDINGS: StandingsRow[] = [
     teamName: "Brian's DG Dawgs",
     streak: "L1",
     seed: 3,
+    clinch: null,
+    magicNumber: null,
   },
   {
     seasonYear: 2026,
@@ -787,6 +813,8 @@ export const MOCK_BLACK_STANDINGS: StandingsRow[] = [
     teamName: "Emily's Empire",
     streak: "W2",
     seed: 4,
+    clinch: null,
+    magicNumber: null,
   },
   {
     seasonYear: 2026,
@@ -808,6 +836,8 @@ export const MOCK_BLACK_STANDINGS: StandingsRow[] = [
     teamName: "Clarissa's Cool Team",
     streak: "W1",
     seed: 5,
+    clinch: null,
+    magicNumber: null,
   },
   {
     seasonYear: 2026,
@@ -829,6 +859,8 @@ export const MOCK_BLACK_STANDINGS: StandingsRow[] = [
     teamName: "Gover the Goal Line",
     streak: "L1",
     seed: 6,
+    clinch: null,
+    magicNumber: null,
   },
   {
     seasonYear: 2026,
@@ -850,6 +882,8 @@ export const MOCK_BLACK_STANDINGS: StandingsRow[] = [
     teamName: "The Kobayashi Maru",
     streak: "L2",
     seed: 7,
+    clinch: null,
+    magicNumber: null,
   },
   {
     seasonYear: 2026,
@@ -871,6 +905,8 @@ export const MOCK_BLACK_STANDINGS: StandingsRow[] = [
     teamName: "Greg's Great Team",
     streak: "L1",
     seed: 8,
+    clinch: null,
+    magicNumber: null,
   },
   {
     seasonYear: 2026,
@@ -892,6 +928,8 @@ export const MOCK_BLACK_STANDINGS: StandingsRow[] = [
     teamName: "Dirty Birds Special",
     streak: "W1",
     seed: 9,
+    clinch: null,
+    magicNumber: null,
   },
   {
     seasonYear: 2026,
@@ -913,6 +951,8 @@ export const MOCK_BLACK_STANDINGS: StandingsRow[] = [
     teamName: "Purple Reign",
     streak: "L4",
     seed: 10,
+    clinch: null,
+    magicNumber: null,
   },
 ];
 

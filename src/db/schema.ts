@@ -146,6 +146,8 @@ export const vfflVwStandings = vffl.view("vw_standings", {
   teamName: varchar("team_name", { length: 255 }),
   streak: text("streak"),
   seed: integer("seed"),
+  clinch: text("clinch"),
+  magicNumber: integer("magic_number"),
 }).existing();
 
 export const vfflStandings = vfflVwStandings;
