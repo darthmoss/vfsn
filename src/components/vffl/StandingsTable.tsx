@@ -89,6 +89,28 @@ function formatMatchupType(
   return wkPrefix ? `${wkPrefix} • ${normalized}` : normalized;
 }
 
+type ClinchCode = "BYE" | "IN" | "OUT";
+
+/** Map `vw_standings.clinch` ('Bye' | 'Playoffs' | 'Eliminated' | NULL) to a short pill code. */
+function getClinchCode(clinch: string | null | undefined): ClinchCode | null {
+  switch ((clinch ?? "").trim().toLowerCase()) {
+    case "bye":
+      return "BYE";
+    case "playoffs":
+      return "IN";
+    case "eliminated":
+      return "OUT";
+    default:
+      return null;
+  }
+}
+
+/** Magic number renders only while still alive (> 0); clinched (0) and eliminated (NULL) show an em dash. */
+function formatMagicNumber(magic: number | null | undefined): string | null {
+  if (magic === null || magic === undefined || magic <= 0) return null;
+  return String(magic);
+}
+
 function getShortDivisionBadge(leagueName: string | null | undefined): string {
   if (!leagueName) return "";
   if (leagueName.toLowerCase().includes("red")) return "RED";
@@ -107,7 +129,7 @@ export default function StandingsTable({
 
   const isH2H = viewMode === "H2H";
   const isOverall = viewMode === "VFFL";
-  const totalCols = isH2H ? 13 : 11;
+  const totalCols = isH2H ? 14 : 11;
 
   const toggleRow = (rowKey: string) => {
     setExpandedKeys((prev) => ({
@@ -140,44 +162,6 @@ export default function StandingsTable({
             {viewMode === "VFFL" && "VFFL Overall All-Play Standings"}
           </h2>
         </div>
-
-        {/* Playoff Legend Pills (H2H Only) */}
-        {isH2H && (
-          <div className="flex items-center gap-3">
-            <div
-              className="px-3 py-1.5 rounded-lg border border-[var(--vfsn-border)] flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.14em]"
-              style={{ backgroundColor: "rgba(0, 0, 0, 0.25)" }}
-            >
-              <span
-                className="w-2 h-2 rounded-full"
-                style={{
-                  backgroundColor:
-                    "var(--nav-highlight, var(--vfsn-accent-1))",
-                }}
-              />
-              <span>Playoff Bye-Week</span>
-            </div>
-            <div
-              className="px-3 py-1.5 rounded-lg border border-[var(--vfsn-border)] flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.14em]"
-              style={{ backgroundColor: "rgba(0, 0, 0, 0.25)" }}
-            >
-              <span
-                className="w-2 h-2 rounded-full"
-                style={{
-                  backgroundColor: "var(--nav-text, var(--vfsn-text))",
-                }}
-              />
-              <span>Make Playoffs</span>
-            </div>
-            <div
-              className="px-3 py-1.5 rounded-lg border border-[var(--vfsn-border)] flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.14em] opacity-60"
-              style={{ backgroundColor: "rgba(0, 0, 0, 0.25)" }}
-            >
-              <span className="w-2 h-2 rounded-full border border-current" />
-              <span>Miss Playoffs</span>
-            </div>
-          </div>
-        )}
       </header>
 
       {/* Standings Table */}
@@ -189,14 +173,15 @@ export default function StandingsTable({
           <colgroup>
             <col style={{ width: "5%" }} />
             <col style={{ width: "5%" }} />
-            <col style={{ width: isH2H ? "19%" : "23%" }} />
-            <col style={{ width: isH2H ? "6%" : "7%" }} />
-            <col style={{ width: isH2H ? "6%" : "7%" }} />
-            <col style={{ width: isH2H ? "6%" : "7%" }} />
+            <col style={{ width: isH2H ? "18%" : "23%" }} />
+            <col style={{ width: isH2H ? "5%" : "7%" }} />
+            <col style={{ width: isH2H ? "5%" : "7%" }} />
+            <col style={{ width: isH2H ? "5%" : "7%" }} />
             <col style={{ width: isH2H ? "8%" : "9%" }} />
             {isH2H && <col style={{ width: "7%" }} />}
-            <col style={{ width: "9%" }} />
-            <col style={{ width: "9%" }} />
+            {isH2H && <col style={{ width: "6%" }} />}
+            <col style={{ width: isH2H ? "8%" : "9%" }} />
+            <col style={{ width: isH2H ? "8%" : "9%" }} />
             <col style={{ width: isH2H ? "8%" : "9%" }} />
             <col style={{ width: isH2H ? "8%" : "10%" }} />
             {isH2H && <col style={{ width: "4%" }} />}
@@ -227,8 +212,41 @@ export default function StandingsTable({
                 Win%
               </th>
               {isH2H && (
+                <th className="py-3 px-2 text-center">Streak</th>
+              )}
+              {isH2H && (
                 <th className="py-3 px-2 text-center border-r border-[var(--vfsn-border)]">
-                  Streak
+                  <div className="inline-flex items-center justify-center gap-1.5">
+                    <span>Magic #</span>
+                    <div
+                      tabIndex={0}
+                      className="group relative inline-flex items-center justify-center cursor-help focus:outline-none"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="w-3.5 h-3.5 rounded-full border border-[var(--vfsn-border)] inline-flex items-center justify-center text-[9px] font-black leading-none opacity-65 group-hover:opacity-100 group-focus:opacity-100 transition-opacity"
+                        style={{
+                          backgroundColor: "rgba(0, 0, 0, 0.3)",
+                          color: "var(--nav-highlight, var(--vfsn-accent-1))",
+                        }}
+                      >
+                        i
+                      </span>
+                      <div
+                        role="tooltip"
+                        className="pointer-events-none opacity-0 group-hover:opacity-100 group-focus:opacity-100 transition-opacity duration-150 z-40 absolute top-full left-0 mt-2 w-56 p-3 rounded-xl border border-[var(--vfsn-border)] shadow-[0_8px_28px_rgba(0,0,0,0.65)] text-left normal-case tracking-normal"
+                        style={{
+                          backgroundColor:
+                            "var(--nav-background, var(--vfsn-surface))",
+                          color: "var(--nav-text, var(--vfsn-text))",
+                        }}
+                      >
+                        <p className="text-xs font-semibold leading-snug">
+                          Wins needed to clinch a playoff spot
+                        </p>
+                      </div>
+                    </div>
+                  </div>
                 </th>
               )}
               <th className="py-3 px-2 text-center">PF</th>
@@ -271,6 +289,12 @@ export default function StandingsTable({
                 const avgDiffVal = row.avgDiff ?? 0;
                 const streakVal =
                   "streak" in row && row.streak ? row.streak : "-";
+                const clinchCode =
+                  isH2H && "clinch" in row ? getClinchCode(row.clinch) : null;
+                const magicVal =
+                  isH2H && "magicNumber" in row
+                    ? formatMagicNumber(row.magicNumber)
+                    : null;
 
                 const teamMatchups =
                   teamMatchupsMap[rowKey] ??
@@ -406,33 +430,66 @@ export default function StandingsTable({
                       </td>
 
                       {/* 3. team_name */}
-                      <td className="py-3.5 px-4 whitespace-nowrap border-r border-[var(--vfsn-border)]">
-                        <div className="flex items-center justify-between gap-3">
-                          <span
-                            className="text-sm font-black tracking-tight"
-                            style={{
-                              color: isBye
-                                ? "var(--nav-highlight, var(--vfsn-accent-1))"
-                                : "var(--nav-text, var(--vfsn-text))",
-                            }}
-                          >
-                            {row.teamName ?? "Unknown Team"}
-                          </span>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            {row.managerName && (
-                              <span className="text-[11px] font-bold uppercase tracking-wider opacity-60">
-                                {row.managerName}
-                              </span>
-                            )}
-                            {isOverall && row.leagueName && (
+                      <td className="py-2.5 px-4 whitespace-nowrap border-r border-[var(--vfsn-border)]">
+                        <div className="flex flex-col gap-0.5 min-w-0">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="text-sm font-black tracking-tight"
+                              style={{
+                                color: isBye
+                                  ? "var(--nav-highlight, var(--vfsn-accent-1))"
+                                  : "var(--nav-text, var(--vfsn-text))",
+                              }}
+                            >
+                              {row.teamName ?? "Unknown Team"}
+                            </span>
+                            {clinchCode && (
                               <span
-                                className="px-2 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-[0.14em] border border-[var(--vfsn-border)] opacity-80"
-                                style={{ backgroundColor: "rgba(0, 0, 0, 0.3)" }}
+                                className={`shrink-0 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-[0.14em] border border-[var(--vfsn-border)] ${
+                                  clinchCode === "OUT" ? "opacity-60" : ""
+                                }`}
+                                style={
+                                  clinchCode === "BYE"
+                                    ? {
+                                        backgroundColor:
+                                          "var(--nav-highlight, var(--vfsn-accent-1))",
+                                        color:
+                                          "var(--nav-background, var(--vfsn-surface))",
+                                      }
+                                    : clinchCode === "IN"
+                                      ? {
+                                          backgroundColor: "rgba(0, 0, 0, 0.3)",
+                                          color:
+                                            "var(--nav-highlight, var(--vfsn-accent-1))",
+                                        }
+                                      : {
+                                          backgroundColor: "rgba(0, 0, 0, 0.3)",
+                                          color:
+                                            "var(--nav-text, var(--vfsn-text))",
+                                        }
+                                }
                               >
-                                {getShortDivisionBadge(row.leagueName)}
+                                {clinchCode}
                               </span>
                             )}
                           </div>
+                          {(row.managerName || (isOverall && row.leagueName)) && (
+                            <div className="flex items-center gap-1.5">
+                              {row.managerName && (
+                                <span className="text-[10px] font-bold uppercase tracking-wider opacity-60">
+                                  {row.managerName}
+                                </span>
+                              )}
+                              {isOverall && row.leagueName && (
+                                <span
+                                  className="px-1.5 py-px rounded text-[9px] font-extrabold uppercase tracking-[0.14em] border border-[var(--vfsn-border)] opacity-80"
+                                  style={{ backgroundColor: "rgba(0, 0, 0, 0.3)" }}
+                                >
+                                  {getShortDivisionBadge(row.leagueName)}
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </td>
 
@@ -467,7 +524,7 @@ export default function StandingsTable({
 
                       {/* 8. streak (H2H View Only) */}
                       {isH2H && (
-                        <td className="py-3.5 px-2 text-center whitespace-nowrap border-r border-[var(--vfsn-border)]">
+                        <td className="py-3.5 px-2 text-center whitespace-nowrap">
                           {streakVal.startsWith("W") ? (
                             <span
                               className="inline-flex items-center justify-center min-w-[36px] px-2 py-0.5 rounded-md text-[11px] font-black tabular-nums border border-[var(--vfsn-border)]"
@@ -492,6 +549,27 @@ export default function StandingsTable({
                           ) : (
                             <span className="text-xs font-bold opacity-50 tabular-nums">
                               {streakVal}
+                            </span>
+                          )}
+                        </td>
+                      )}
+
+                      {/* 8b. magic_number (H2H View Only) */}
+                      {isH2H && (
+                        <td className="py-3.5 px-2 text-center whitespace-nowrap border-r border-[var(--vfsn-border)]">
+                          {magicVal ? (
+                            <span
+                              className="text-sm font-black tabular-nums"
+                              style={{
+                                color:
+                                  "var(--nav-highlight, var(--vfsn-accent-1))",
+                              }}
+                            >
+                              {magicVal}
+                            </span>
+                          ) : (
+                            <span className="text-xs font-bold opacity-40 tabular-nums">
+                              —
                             </span>
                           )}
                         </td>
