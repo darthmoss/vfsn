@@ -39,6 +39,10 @@ import {
   type PlayoffBracketData,
   type PlayoffMatchupRecord,
 } from "./playoffs";
+import {
+  buildPlayoffScenarios,
+  type PlayoffScenarioSummary,
+} from "./playoffScenarios";
 
 export const dynamic = "force-dynamic";
 
@@ -294,6 +298,7 @@ export default async function StandingsPage({
   let matrixManagers: MatrixManagerMeta[] = [];
   const matrixRecordsMap: Record<string, MatrixRecordCell> = {};
   let playoffBracket: PlayoffBracketData | null = null;
+  let playoffScenarios: PlayoffScenarioSummary | null = null;
 
   if (isPlayoffsView) {
     playoffBracket = await loadPlayoffBracket(
@@ -303,7 +308,12 @@ export default async function StandingsPage({
       effectiveCompletedWeek
     );
   } else if (activeView === "H2H") {
-    const [h2hRows, divisionMatchups] = await Promise.all([
+    const lastRegWeek = getPlayoffStartWeek(seasonYear) - 1;
+    const weeksRemaining = lastRegWeek - effectiveCompletedWeek;
+    const shouldLoadScenarios =
+      leagueId !== null && weeksRemaining >= 1 && weeksRemaining <= 2;
+
+    const [h2hRows, divisionMatchups, remainingRegMatchups] = await Promise.all([
       db
         .select()
         .from(vfflVwStandings)
@@ -329,9 +339,33 @@ export default async function StandingsPage({
           )
         )
         .orderBy(asc(vfflVwMatchups.week), asc(vfflVwMatchups.matchupId)),
+      shouldLoadScenarios
+        ? db
+            .select()
+            .from(vfflMatchups)
+            .where(
+              and(
+                eq(vfflMatchups.seasonYear, seasonYear),
+                eq(vfflMatchups.leagueId, leagueId),
+                eq(vfflMatchups.matchupType, "Regular Season"),
+                gt(vfflMatchups.week, effectiveCompletedWeek),
+                lte(vfflMatchups.week, lastRegWeek)
+              )
+            )
+            .orderBy(asc(vfflMatchups.week), asc(vfflMatchups.id))
+        : Promise.resolve([] as PlayoffMatchupRecord[]),
     ]);
 
     standingsRows = h2hRows;
+
+    if (shouldLoadScenarios) {
+      playoffScenarios = buildPlayoffScenarios({
+        seasonYear,
+        completedWeek: effectiveCompletedWeek,
+        standingsRows: h2hRows,
+        remainingMatchups: remainingRegMatchups,
+      });
+    }
 
     // Partition nested matchups by team row key
     for (const row of h2hRows) {
@@ -447,6 +481,8 @@ export default async function StandingsPage({
     }
   }
 
+  const viewToggle = <StandingsViewToggle activeView={activeView} />;
+
   return (
     <div className="w-full max-w-[1800px] mx-auto px-[50px] py-8 flex flex-col gap-10 text-[var(--vfsn-text)]">
       {/* 1. Broadcast Header: Interactive Season/Week Dropdown Badge (Left) & Division Toggle (Right) */}
@@ -485,15 +521,8 @@ export default async function StandingsPage({
         )}
       </header>
 
-      {/* 2. Standings View Mode Toggles (H2H | DIV | VFFL | Playoffs) */}
-      <StandingsViewToggle
-        activeView={activeView}
-        subtitle={
-          activeView === "VFFL" ? "All 20 Managers" : activeDivision
-        }
-      />
-
-      {/* 3 & 4. Broadcast Loader Wrapper around Standings Table & All-Play Matrix (or Playoff Bracket) */}
+      {/* 2 & 3. Broadcast Loader Wrapper around Standings Table & All-Play Matrix (or Playoff Bracket).
+          The H2H | DIV | VFFL | Playoffs view toggle lives in the right side of each card header. */}
       <BroadcastLoader>
         {playoffBracket ? (
           playoffBracket.hasSeeds ? (
@@ -501,6 +530,7 @@ export default async function StandingsPage({
               <PlayoffBracket
                 data={playoffBracket}
                 divisionLabel={activeDivision}
+                headerAction={viewToggle}
               />
               <PlayoffUndercard
                 moneyGame={playoffBracket.moneyGame}
@@ -516,13 +546,22 @@ export default async function StandingsPage({
           ) : (
             <section
               aria-label="Playoff Bracket"
-              className="w-full rounded-[12px] border border-[var(--vfsn-border)] p-6 shadow-[0_4px_20px_rgba(0,0,0,0.25)] text-center text-sm font-semibold"
+              className="w-full rounded-[12px] border border-[var(--vfsn-border)] p-6 shadow-[0_4px_20px_rgba(0,0,0,0.25)] flex flex-col gap-5 text-sm font-semibold"
               style={{
                 backgroundColor: "var(--nav-background, var(--vfsn-surface))",
                 color: "var(--nav-text, var(--vfsn-text))",
               }}
             >
-              <span className="opacity-70">
+              <header className="w-full flex flex-row items-center justify-between gap-4 pb-4 border-b border-[var(--vfsn-border)]">
+                <h2
+                  className="text-xl font-black uppercase tracking-tight"
+                  style={{ color: "var(--nav-highlight, var(--vfsn-accent-1))" }}
+                >
+                  Road to the Title
+                </h2>
+                {viewToggle}
+              </header>
+              <span className="opacity-70 text-center">
                 No playoff bracket for the {activeDivision} in {seasonYear}.
               </span>
             </section>
@@ -534,6 +573,8 @@ export default async function StandingsPage({
             teamMatchupsMap={teamMatchupsMap}
             seasonYear={seasonYear}
             week={effectiveCompletedWeek}
+            playoffScenarios={playoffScenarios}
+            headerAction={viewToggle}
           />
         )}
 

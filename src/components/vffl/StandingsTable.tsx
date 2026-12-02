@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, Fragment } from "react";
+import { useState, Fragment, type ReactNode } from "react";
 import type {
   MatchupRow,
   StandingsRow,
   StandingsViewMode,
 } from "@/app/vffl/standings/mockData";
+import type { PlayoffScenarioSummary } from "@/app/vffl/standings/playoffScenarios";
+import PlayoffScenariosPanel from "./PlayoffScenariosPanel";
 
 interface StandingsTableProps {
   rows: StandingsRow[];
@@ -13,6 +15,9 @@ interface StandingsTableProps {
   teamMatchupsMap?: Record<string, MatchupRow[]>;
   seasonYear: number;
   week: number;
+  playoffScenarios?: PlayoffScenarioSummary | null;
+  /** Optional control rendered on the right side of the card header (e.g. view toggle). */
+  headerAction?: ReactNode;
 }
 
 type PlayoffTier = "BYE" | "PLAYOFFS" | "OUTSIDE";
@@ -124,6 +129,8 @@ export default function StandingsTable({
   teamMatchupsMap = {},
   seasonYear,
   week,
+  playoffScenarios = null,
+  headerAction,
 }: StandingsTableProps) {
   const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({});
 
@@ -162,6 +169,7 @@ export default function StandingsTable({
             {viewMode === "VFFL" && "VFFL Overall All-Play Standings"}
           </h2>
         </div>
+        {headerAction}
       </header>
 
       {/* Standings Table */}
@@ -881,6 +889,11 @@ export default function StandingsTable({
           </tbody>
         </table>
       </div>
+
+      {/* Playoff Scenarios Panel (H2H View Only, final 1–2 regular-season weeks) */}
+      {isH2H && playoffScenarios && (
+        <PlayoffScenariosPanel scenarios={playoffScenarios} />
+      )}
     </section>
   );
 }

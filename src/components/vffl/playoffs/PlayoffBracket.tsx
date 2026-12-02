@@ -1,9 +1,12 @@
+import type { ReactNode } from "react";
 import type { PlayoffBracketData } from "@/app/vffl/standings/playoffs";
 import PlayoffMatchupCard, { TrophyIcon } from "./PlayoffMatchupCard";
 
 interface PlayoffBracketProps {
   data: PlayoffBracketData;
   divisionLabel: string;
+  /** Optional control rendered on the right side of the card header (e.g. view toggle). */
+  headerAction?: ReactNode;
 }
 
 const LINE_COLOR = "var(--vfsn-border)";
@@ -88,7 +91,11 @@ function ElbowConnector() {
   );
 }
 
-export default function PlayoffBracket({ data, divisionLabel }: PlayoffBracketProps) {
+export default function PlayoffBracket({
+  data,
+  divisionLabel,
+  headerAction,
+}: PlayoffBracketProps) {
   const { roundWeeks, championship } = data;
   const champion =
     championship.status === "final"
@@ -123,6 +130,7 @@ export default function PlayoffBracket({ data, divisionLabel }: PlayoffBracketPr
           </h2>
         </div>
 
+        <div className="flex flex-row items-center gap-4">
         {champion ? (
           <div
             className="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl"
@@ -160,6 +168,8 @@ export default function PlayoffBracket({ data, divisionLabel }: PlayoffBracketPr
             </span>
           </div>
         ) : null}
+        {headerAction}
+        </div>
       </header>
 
       {/* Bracket Grid: R1 | connector | R2 | connector | R3 */}

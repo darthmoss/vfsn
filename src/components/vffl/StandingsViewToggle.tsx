@@ -7,7 +7,6 @@ import { triggerVfsnFilterLoading } from "./BroadcastLoader";
 
 interface StandingsViewToggleProps {
   activeView: StandingsPageView;
-  subtitle?: string;
 }
 
 const VIEW_OPTIONS: {
@@ -44,7 +43,6 @@ const VIEW_OPTIONS: {
 
 export default function StandingsViewToggle({
   activeView,
-  subtitle,
 }: StandingsViewToggleProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -76,64 +74,41 @@ export default function StandingsViewToggle({
     router.push(`${pathname}?${nextStr}`, { scroll: false });
   };
 
-  const activeMeta =
-    VIEW_OPTIONS.find((opt) => opt.id === selectedView) ?? VIEW_OPTIONS[0];
-
   return (
-    <div className="w-full flex flex-row items-center justify-between gap-6">
-      {/* Left: View Mode Toggle Pill Group */}
-      <div
-        role="tablist"
-        aria-label="Standings View Mode"
-        className="inline-flex items-center p-1.5 rounded-[12px] border border-[var(--vfsn-border)] shadow-[0_4px_20px_rgba(0,0,0,0.25)] gap-1.5 transition-colors duration-300"
-        style={{
-          backgroundColor: "var(--nav-background, var(--vfsn-surface))",
-          color: "var(--nav-text, var(--vfsn-text))",
-        }}
-      >
-        {VIEW_OPTIONS.map((option) => {
-          const isActive = selectedView === option.id;
-          return (
-            <button
-              key={option.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => handleSelectView(option.id)}
-              className="px-6 py-2.5 rounded-[9px] text-xs font-black uppercase tracking-[0.16em] transition-all duration-200 cursor-pointer"
-              style={{
-                backgroundColor: isActive
-                  ? "var(--nav-highlight, var(--vfsn-accent-1))"
-                  : "rgba(0, 0, 0, 0.25)",
-                color: isActive
-                  ? "var(--nav-background, var(--vfsn-surface))"
-                  : "var(--nav-text, var(--vfsn-text))",
-                opacity: isActive ? 1 : 0.8,
-              }}
-            >
-              {option.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Right: Broadcast Context Tag */}
-      <div className="flex items-center gap-3">
-        <span
-          className="text-xs font-extrabold uppercase tracking-[0.16em]"
-          style={{ color: "var(--nav-highlight, var(--vfsn-accent-1))" }}
-        >
-          {activeMeta.description}
-        </span>
-        {subtitle && (
-          <>
-            <span className="opacity-30 font-light">•</span>
-            <span className="text-xs font-bold uppercase tracking-[0.14em] opacity-75">
-              {subtitle}
-            </span>
-          </>
-        )}
-      </div>
+    <div
+      role="tablist"
+      aria-label="Standings View Mode"
+      className="inline-flex items-center p-1 rounded-[10px] border border-[var(--vfsn-border)] gap-1 shrink-0 transition-colors duration-300"
+      style={{
+        backgroundColor: "rgba(0, 0, 0, 0.2)",
+        color: "var(--nav-text, var(--vfsn-text))",
+      }}
+    >
+      {VIEW_OPTIONS.map((option) => {
+        const isActive = selectedView === option.id;
+        return (
+          <button
+            key={option.id}
+            type="button"
+            role="tab"
+            aria-selected={isActive}
+            title={option.description}
+            onClick={() => handleSelectView(option.id)}
+            className="px-5 py-2 rounded-[8px] text-xs font-black uppercase tracking-[0.16em] transition-all duration-200 cursor-pointer"
+            style={{
+              backgroundColor: isActive
+                ? "var(--nav-highlight, var(--vfsn-accent-1))"
+                : "transparent",
+              color: isActive
+                ? "var(--nav-background, var(--vfsn-surface))"
+                : "var(--nav-text, var(--vfsn-text))",
+              opacity: isActive ? 1 : 0.8,
+            }}
+          >
+            {option.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
