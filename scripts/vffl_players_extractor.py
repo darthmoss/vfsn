@@ -79,7 +79,7 @@ for player_id, player in players.items():
         ON CONFLICT (id) DO UPDATE 
         SET name = EXCLUDED.name,
             position = EXCLUDED.position,
-            nfl_id = EXCLUDED.nfl_id;
+            nfl_id = COALESCE(EXCLUDED.nfl_id, vffl.players.nfl_id);
     """, (player.playerId, player.name, player.position, nfl_id))
 
 conn.commit()
