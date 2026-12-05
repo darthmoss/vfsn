@@ -989,6 +989,274 @@ export const vfflVwManagerAllPlayMatrix = vffl.view("vw_manager_all_play_matrix"
 }).existing();
 
 // -----------------------------------------------------------------------------
+// Team Analysis Views
+// -----------------------------------------------------------------------------
+
+// 1. Team Season Summary, KPIs (1-6) & Team DNA Radar View
+export const vfflVwTeamSeasonAnalysis = vffl.view("vw_team_season_analysis", {
+  seasonYear: integer("season_year"),
+  leagueId: integer("league_id"),
+  leagueName: varchar("league_name", { length: 255 }),
+  managerId: integer("manager_id"),
+  managerName: text("manager_name"),
+  teamName: varchar("team_name", { length: 255 }),
+  teamAbbrev: varchar("team_abbrev", { length: 10 }),
+  logoUrl: text("logo_url"),
+  teamCount: integer("team_count"),
+  divTeamCount: integer("div_team_count"),
+  completedWeeks: integer("completed_weeks"),
+  hasTransactions: boolean("has_transactions"),
+
+  // KPI 1: H2H
+  h2hStanding: integer("h2h_standing"),
+  h2hWins: integer("h2h_wins"),
+  h2hLosses: integer("h2h_losses"),
+  h2hTies: integer("h2h_ties"),
+  h2hRecord: text("h2h_record"),
+  h2hWinPct: real("h2h_win_pct"),
+
+  // KPI 2: Division All-Play
+  divApStanding: integer("div_ap_standing"),
+  divApWins: integer("div_ap_wins"),
+  divApLosses: integer("div_ap_losses"),
+  divApTies: integer("div_ap_ties"),
+  divApRecord: text("div_ap_record"),
+  divApWinPct: real("div_ap_win_pct"),
+
+  // KPI 3: Overall VFFL All-Play
+  ovrApStanding: integer("ovr_ap_standing"),
+  ovrApWins: integer("ovr_ap_wins"),
+  ovrApLosses: integer("ovr_ap_losses"),
+  ovrApTies: integer("ovr_ap_ties"),
+  ovrApRecord: text("ovr_ap_record"),
+  ovrApWinPct: real("ovr_ap_win_pct"),
+
+  // KPI 4: Optimization
+  totalActualFpts: real("total_actual_fpts"),
+  totalOptimalFpts: real("total_optimal_fpts"),
+  optPct: real("opt_pct"),
+
+  // KPI 5: Performance
+  totalProjFpts: real("total_proj_fpts"),
+  perfPct: real("perf_pct"),
+
+  // KPI 6: Power
+  stdPowerScore: real("std_power_score"),
+  stdPowerRank: integer("std_power_rank"),
+  stdPerfVar: real("std_perf_var"),
+
+  // Team DNA Radar (0-100 Normalized + Raw Tooltip Metrics)
+  dnaActualFpts: real("dna_actual_fpts"),
+  dnaOptPct: real("dna_opt_pct"),
+  dnaConsistency: real("dna_consistency"),
+  dnaBoom: real("dna_boom"),
+  dnaLuck: real("dna_luck"),
+  rawWkStddev: real("raw_wk_stddev"),
+  rawTop3ApPct: real("raw_top3_ap_pct"),
+  rawBoomTop3Cnt: integer("raw_boom_top3_cnt"),
+  rawMaxWkFpts: real("raw_max_wk_fpts"),
+  rawLuckWinPctDiff: real("raw_luck_win_pct_diff"),
+}).existing();
+
+// 2. Team Weekly Trends, Medians & Matchup/Performance Column Charts View
+export const vfflVwTeamWeeklyAnalysis = vffl.view("vw_team_weekly_analysis", {
+  seasonYear: integer("season_year"),
+  leagueId: integer("league_id"),
+  leagueName: varchar("league_name", { length: 255 }),
+  managerId: integer("manager_id"),
+  managerName: text("manager_name"),
+  teamName: varchar("team_name", { length: 255 }),
+  week: integer("week"),
+
+  // H2H Matchup & Differential Column Chart
+  matchupId: integer("matchup_id"),
+  matchupType: varchar("matchup_type", { length: 50 }),
+  opponentManagerId: integer("opponent_manager_id"),
+  opponentManagerName: text("opponent_manager_name"),
+  opponentTeamName: varchar("opponent_team_name", { length: 255 }),
+  wkActualFpts: real("wk_actual_fpts"),
+  opponentActualFpts: real("opponent_actual_fpts"),
+  h2hDiff: real("h2h_diff"),
+  h2hResult: text("h2h_result"),
+
+  // Performance Column Chart & KPI 5 Weekly
+  wkProjFpts: real("wk_proj_fpts"),
+  wkPerfDiff: real("wk_perf_diff"),
+  wkPerfPct: real("wk_perf_pct"),
+  wkVfflMedianPerfPct: real("wk_vffl_median_perf_pct"),
+  stdPerfPct: real("std_perf_pct"),
+  stdVfflMedianPerfPct: real("std_vffl_median_perf_pct"),
+
+  // KPI 1: H2H Weekly
+  h2hStanding: integer("h2h_standing"),
+  stdH2hWinPct: real("std_h2h_win_pct"),
+
+  // KPI 2: Division All-Play Weekly
+  divApStanding: integer("div_ap_standing"),
+  wkDivApWinPct: real("wk_div_ap_win_pct"),
+  wkDivApMedianWinPct: real("wk_div_ap_median_win_pct"),
+  stdDivApWinPct: real("std_div_ap_win_pct"),
+  stdDivApMedianWinPct: real("std_div_ap_median_win_pct"),
+
+  // KPI 3: VFFL All-Play Weekly
+  ovrApStanding: integer("ovr_ap_standing"),
+  wkOvrApWinPct: real("wk_ovr_ap_win_pct"),
+  wkOvrApMedianWinPct: real("wk_ovr_ap_median_win_pct"),
+  stdOvrApWinPct: real("std_ovr_ap_win_pct"),
+  stdOvrApMedianWinPct: real("std_ovr_ap_median_win_pct"),
+
+  // KPI 4: Optimization Weekly
+  wkOptimalFpts: real("wk_optimal_fpts"),
+  wkOptPct: real("wk_opt_pct"),
+  wkVfflMedianOptPct: real("wk_vffl_median_opt_pct"),
+  stdOptPct: real("std_opt_pct"),
+  stdVfflMedianOptPct: real("std_vffl_median_opt_pct"),
+
+  // KPI 6: Power Weekly
+  stdPowerScore: real("std_power_score"),
+  stdVfflMedianPowerScore: real("std_vffl_median_power_score"),
+  stdPowerRank: integer("std_power_rank"),
+  wkPowerScore: real("wk_power_score"),
+  wkVfflMedianWkPowerScore: real("wk_vffl_median_wk_power_score"),
+}).existing();
+
+// 3. Team Positional Scoring & League Rank Radar View
+export const vfflVwTeamPositionAnalysis = vffl.view("vw_team_position_analysis", {
+  seasonYear: integer("season_year"),
+  leagueId: integer("league_id"),
+  managerId: integer("manager_id"),
+  position: varchar("position", { length: 10 }),
+  posOrder: integer("pos_order"),
+  totalFpts: real("total_fpts"),
+  avgFpts: real("avg_fpts"),
+  startsCnt: integer("starts_cnt"),
+  avgPerStartFpts: real("avg_per_start_fpts"),
+  posRank: integer("pos_rank"),
+  teamCount: integer("team_count"),
+  invRankScore: integer("inv_rank_score"),
+  vfflAvgTotalFpts: real("vffl_avg_total_fpts"),
+  vfflAvgWkFpts: real("vffl_avg_wk_fpts"),
+}).existing();
+
+// 4. Team Starter Acquisition Breakdown Donut View
+export const vfflVwTeamAcquisitionBreakdown = vffl.view("vw_team_acquisition_breakdown", {
+  seasonYear: integer("season_year"),
+  leagueId: integer("league_id"),
+  managerId: integer("manager_id"),
+  acquisitionType: text("acquisition_type"),
+  bucketOrder: integer("bucket_order"),
+  actualFpts: real("actual_fpts"),
+  pctShare: real("pct_share"),
+  starterWeeks: integer("starter_weeks"),
+  playerCount: integer("player_count"),
+  hasTransactions: boolean("has_transactions"),
+}).existing();
+
+// 5. Team Player Season Leaderboard View ('STARTERS' | 'ALL')
+export const vfflVwTeamPlayerSeason = vffl.view("vw_team_player_season", {
+  seasonYear: integer("season_year"),
+  leagueId: integer("league_id"),
+  managerId: integer("manager_id"),
+  scope: text("scope"),
+  playerId: integer("player_id"),
+  playerName: varchar("player_name", { length: 255 }),
+  position: varchar("position", { length: 10 }),
+  posOrder: integer("pos_order"),
+  nflId: integer("nfl_id"),
+  nflAbbrev: varchar("nfl_abbrev", { length: 10 }),
+  acquisitionType: text("acquisition_type"),
+  games: integer("games"),
+  activeGames: integer("active_games"),
+  actualFpts: real("actual_fpts"),
+  projFpts: real("proj_fpts"),
+  fptsDiff: real("fpts_diff"),
+  perfPct: real("perf_pct"),
+  avgActualFpts: real("avg_actual_fpts"),
+  avgProjFpts: real("avg_proj_fpts"),
+  posTeamRank: integer("pos_team_rank"),
+}).existing();
+
+// 6. Team Player Weekly Highlights & Positional Stat Series View
+export const vfflVwTeamPlayerWeekly = vffl.view("vw_team_player_weekly", {
+  seasonYear: integer("season_year"),
+  leagueId: integer("league_id"),
+  managerId: integer("manager_id"),
+  week: integer("week"),
+  playerId: integer("player_id"),
+  playerName: varchar("player_name", { length: 255 }),
+  position: varchar("position", { length: 10 }),
+  nflId: integer("nfl_id"),
+  nflAbbrev: varchar("nfl_abbrev", { length: 10 }),
+  opponentId: integer("opponent_id"),
+  opponentAbbrev: varchar("opponent_abbrev", { length: 10 }),
+  slotPosition: varchar("slot_position", { length: 10 }),
+  isStarter: boolean("is_starter"),
+  acquisitionType: text("acquisition_type"),
+  isActiveGame: boolean("is_active_game"),
+  actualFpts: real("actual_fpts"),
+  projFpts: real("proj_fpts"),
+  fptsDiff: real("fpts_diff"),
+
+  // QB & Rushing
+  passCmp: real("pass_cmp"),
+  passAtt: real("pass_att"),
+  cmpPct: real("cmp_pct"),
+  passYds: real("pass_yds"),
+  avgPassYds: real("avg_pass_yds"),
+  passTd: real("pass_td"),
+  rushAtt: real("rush_att"),
+  rushYds: real("rush_yds"),
+  avgRushYds: real("avg_rush_yds"),
+  rushTd: real("rush_td"),
+
+  // RB / WR / TE
+  rushShare: real("rush_share"),
+  rec: real("rec"),
+  targets: real("targets"),
+  catchPct: real("catch_pct"),
+  dropRate: real("drop_rate"),
+  targetShare: real("target_share"),
+  recYds: real("rec_yds"),
+  avgRecYds: real("avg_rec_yds"),
+  recTd: real("rec_td"),
+
+  // K
+  fgAtt: real("fg_att"),
+  fgMade: real("fg_made"),
+  fgYdsMade: real("fg_yds_made"),
+  patMade: real("pat_made"),
+
+  // D/ST
+  ptsAgainst: real("pts_against"),
+  ydsAllowed: real("yds_allowed"),
+  fumblesForced: real("fumbles_forced"),
+  defInt: real("def_int"),
+  defSacks: real("def_sacks"),
+  defTd: real("def_td"),
+
+  // Paired Stat Points (*_pts)
+  passCmpPts: real("pass_cmp_pts"),
+  passYdsPts: real("pass_yds_pts"),
+  passTdPts: real("pass_td_pts"),
+  rushAttPts: real("rush_att_pts"),
+  rushYdsPts: real("rush_yds_pts"),
+  rushTdPts: real("rush_td_pts"),
+  recPts: real("rec_pts"),
+  recYdsPts: real("rec_yds_pts"),
+  recTdPts: real("rec_td_pts"),
+  fgAttPts: real("fg_att_pts"),
+  fgMadePts: real("fg_made_pts"),
+  fgYdsMadePts: real("fg_yds_made_pts"),
+  patMadePts: real("pat_made_pts"),
+  ptsAgainstPts: real("pts_against_pts"),
+  ydsAllowedPts: real("yds_allowed_pts"),
+  fumblesForcedPts: real("fumbles_forced_pts"),
+  defIntPts: real("def_int_pts"),
+  defSacksPts: real("def_sacks_pts"),
+  defTdPts: real("def_td_pts"),
+}).existing();
+
+// -----------------------------------------------------------------------------
 // 2. NCAA: Pick-10 Challenge
 // -----------------------------------------------------------------------------
 export const ncaa = pgSchema("ncaa");

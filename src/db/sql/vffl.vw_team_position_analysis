@@ -1,0 +1,171 @@
+WITH
+    completed_week_cutoff AS (
+        SELECT
+            l.season_year,
+            l.league_id,
+            CASE
+                WHEN EXISTS (
+                    SELECT
+                        1
+                    FROM
+                        vffl.matchups m
+                    WHERE
+                        m.season_year = l.season_year
+                        AND m.league_id = l.league_id
+                        AND m.week = l.current_week
+                        AND m.matchup_type = 'Championship'
+                )
+                AND NOT EXISTS (
+                    SELECT
+                        1
+                    FROM
+                        vffl.matchups m
+                    WHERE
+                        m.season_year = l.season_year
+                        AND m.league_id = l.league_id
+                        AND m.week = l.current_week
+                        AND COALESCE(m.home_score, 0.0::real) = 0.0::real
+                        AND COALESCE(m.away_score, 0.0::real) = 0.0::real
+                ) THEN l.current_week
+                ELSE GREATEST(l.current_week - 1, 0)
+            END AS max_completed_week
+        FROM
+            vffl.leagues l
+    ),
+    positions ("position", pos_order) AS (
+        VALUES
+            ('QB'::varchar(10), 1),
+            ('RB'::varchar(10), 2),
+            ('WR'::varchar(10), 3),
+            ('TE'::varchar(10), 4),
+            ('K'::varchar(10), 5),
+            ('D/ST'::varchar(10), 6)
+    ),
+    team_completed_weeks AS (
+        SELECT
+            m.season_year,
+            m.league_id,
+            u.manager_id,
+            count(DISTINCT m.week)::integer AS completed_weeks
+        FROM
+            vffl.matchups m
+            CROSS JOIN LATERAL (
+                VALUES
+                    (m.home_manager_id, m.home_score),
+                    (m.away_manager_id, m.away_score)
+            ) AS u (manager_id, score)
+            LEFT JOIN completed_week_cutoff cwc ON m.season_year = cwc.season_year
+            AND m.league_id = cwc.league_id
+        WHERE
+            m.week > 0
+            AND u.manager_id IS NOT NULL
+            AND u.score IS NOT NULL
+            AND (
+                cwc.season_year IS NULL
+                OR m.week <= cwc.max_completed_week
+            )
+        GROUP BY
+            m.season_year,
+            m.league_id,
+            u.manager_id
+    ),
+    starter_pos_totals AS (
+        SELECT
+            m.season_year,
+            m.league_id,
+            mr.manager_id,
+            p."position"::varchar(10) AS "position",
+            sum(COALESCE(mr.actual_fpts, 0.0::real)::double precision) AS raw_total_fpts,
+            count(*)::integer AS starts_cnt
+        FROM
+            vffl.matchup_rosters mr
+            JOIN vffl.matchups m ON mr.matchup_id = m.id
+            JOIN vffl.players p ON mr.player_id = p.id
+            LEFT JOIN completed_week_cutoff cwc ON m.season_year = cwc.season_year
+            AND m.league_id = cwc.league_id
+        WHERE
+            m.week > 0
+            AND mr.slot_position NOT IN ('BE', 'IR', 'Bench', '20', '21')
+            AND (
+                cwc.season_year IS NULL
+                OR m.week <= cwc.max_completed_week
+            )
+        GROUP BY
+            m.season_year,
+            m.league_id,
+            mr.manager_id,
+            p."position"
+    ),
+    grid AS (
+        SELECT
+            t.season_year,
+            t.league_id,
+            t.manager_id,
+            pos."position",
+            pos.pos_order,
+            COALESCE(spt.raw_total_fpts, 0.0::double precision) AS raw_total_fpts,
+            COALESCE(
+                COALESCE(spt.raw_total_fpts, 0.0::double precision) / NULLIF(COALESCE(tcw.completed_weeks, 0)::double precision, 0.0::double precision),
+                0.0::double precision
+            ) AS raw_avg_fpts,
+            COALESCE(spt.starts_cnt, 0) AS starts_cnt,
+            COALESCE(
+                COALESCE(spt.raw_total_fpts, 0.0::double precision) / NULLIF(COALESCE(spt.starts_cnt, 0)::double precision, 0.0::double precision),
+                0.0::double precision
+            ) AS raw_avg_per_start_fpts
+        FROM
+            vffl.teams t
+            CROSS JOIN positions pos
+            LEFT JOIN team_completed_weeks tcw ON t.season_year = tcw.season_year
+            AND t.league_id = tcw.league_id
+            AND t.manager_id = tcw.manager_id
+            LEFT JOIN starter_pos_totals spt ON t.season_year = spt.season_year
+            AND t.league_id = spt.league_id
+            AND t.manager_id = spt.manager_id
+            AND pos."position" = spt."position"
+    ),
+    ranked AS (
+        SELECT
+            g.*,
+            rank() OVER (
+                PARTITION BY
+                    g.season_year,
+                    g."position"
+                ORDER BY
+                    g.raw_total_fpts DESC
+            )::integer AS pos_rank,
+            count(*) OVER (
+                PARTITION BY
+                    g.season_year,
+                    g."position"
+            )::integer AS team_count,
+            avg(g.raw_total_fpts) OVER (
+                PARTITION BY
+                    g.season_year,
+                    g."position"
+            ) AS vffl_avg_total_fpts,
+            avg(g.raw_avg_fpts) OVER (
+                PARTITION BY
+                    g.season_year,
+                    g."position"
+            ) AS vffl_avg_wk_fpts
+        FROM
+            grid g
+    )
+SELECT
+    r.season_year,
+    r.league_id,
+    r.manager_id,
+    r."position",
+    r.pos_order,
+    round(r.raw_total_fpts::numeric, 2)::real AS total_fpts,
+    round(r.raw_avg_fpts::numeric, 2)::real AS avg_fpts,
+    r.starts_cnt,
+    round(r.raw_avg_per_start_fpts::numeric, 2)::real AS avg_per_start_fpts,
+    r.pos_rank,
+    r.team_count,
+    (r.team_count + 1 - r.pos_rank)::integer AS inv_rank_score,
+    round(r.vffl_avg_total_fpts::numeric, 2)::real AS vffl_avg_total_fpts,
+    round(r.vffl_avg_wk_fpts::numeric, 2)::real AS vffl_avg_wk_fpts
+FROM
+    ranked r;

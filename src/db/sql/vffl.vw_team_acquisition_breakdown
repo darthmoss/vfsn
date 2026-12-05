@@ -1,0 +1,290 @@
+WITH
+    completed_week_cutoff AS NOT MATERIALIZED (
+        SELECT
+            l.season_year,
+            l.league_id,
+            CASE
+                WHEN EXISTS (
+                    SELECT
+                        1
+                    FROM
+                        vffl.matchups m
+                    WHERE
+                        m.season_year = l.season_year
+                        AND m.league_id = l.league_id
+                        AND m.week = l.current_week
+                        AND m.matchup_type = 'Championship'
+                )
+                AND NOT EXISTS (
+                    SELECT
+                        1
+                    FROM
+                        vffl.matchups m
+                    WHERE
+                        m.season_year = l.season_year
+                        AND m.league_id = l.league_id
+                        AND m.week = l.current_week
+                        AND COALESCE(m.home_score, 0.0::real) = 0.0::real
+                        AND COALESCE(m.away_score, 0.0::real) = 0.0::real
+                ) THEN l.current_week
+                ELSE GREATEST(l.current_week - 1, 0)
+            END AS max_completed_week
+        FROM
+            vffl.leagues l
+    ),
+    buckets (acquisition_type, bucket_order) AS (
+        VALUES
+            ('Drafted'::text, 1),
+            ('Traded'::text, 2),
+            ('Waivers'::text, 3),
+            ('Free Agents'::text, 4)
+    ),
+    season_tx_flags AS (
+        SELECT DISTINCT
+            tx.season_year
+        FROM
+            vffl.transactions tx
+    ),
+    synced_tx_weeks AS (
+        SELECT DISTINCT
+            tx.season_year,
+            tx.league_id,
+            tx.week
+        FROM
+            vffl.transactions tx
+    ),
+    player_drops AS (
+        SELECT
+            tx.season_year,
+            tx.league_id,
+            tx.player_id,
+            min(tx.week) AS first_drop_week,
+            array_agg(DISTINCT tx.week) AS drop_weeks
+        FROM
+            vffl.transactions tx
+        WHERE
+            tx.action_type ILIKE '%DROP%'
+        GROUP BY
+            tx.season_year,
+            tx.league_id,
+            tx.player_id
+    ),
+    manager_player_adds AS (
+        SELECT DISTINCT ON (
+            tx.season_year,
+            tx.league_id,
+            tx.manager_id,
+            tx.player_id,
+            tx.week
+        )
+            tx.season_year,
+            tx.league_id,
+            tx.manager_id,
+            tx.player_id,
+            tx.week,
+            tx.action_type,
+            tx.bid_amount
+        FROM
+            vffl.transactions tx
+        WHERE
+            tx.action_type NOT ILIKE '%DROP%'
+        ORDER BY
+            tx.season_year,
+            tx.league_id,
+            tx.manager_id,
+            tx.player_id,
+            tx.week,
+            tx.date DESC,
+            tx.id DESC
+    ),
+    roster_weeks AS (
+        SELECT
+            m.season_year,
+            m.league_id,
+            m.week,
+            mr.manager_id,
+            mr.player_id,
+            (mr.slot_position NOT IN ('BE', 'IR', 'Bench', '20', '21')) AS is_starter,
+            COALESCE(mr.actual_fpts, 0.0::real)::double precision AS actual_fpts
+        FROM
+            vffl.matchup_rosters mr
+            JOIN vffl.matchups m ON mr.matchup_id = m.id
+            LEFT JOIN completed_week_cutoff cwc ON m.season_year = cwc.season_year
+            AND m.league_id = cwc.league_id
+        WHERE
+            m.week > 0
+            AND (
+                cwc.season_year IS NULL
+                OR m.week <= cwc.max_completed_week
+            )
+    ),
+    roster_with_history AS (
+        SELECT
+            rw.season_year,
+            rw.league_id,
+            rw.week,
+            rw.manager_id,
+            rw.player_id,
+            rw.is_starter,
+            rw.actual_fpts,
+            lag (rw.manager_id) OVER w_plr_ord AS prev_mgr_id,
+            lag (rw.week) OVER w_plr_ord AS prev_rostered_week,
+            min(rw.manager_id) OVER w_prev_plr AS min_prev_mgr_id,
+            max(rw.manager_id) OVER w_prev_plr AS max_prev_mgr_id
+        FROM
+            roster_weeks rw
+        WINDOW
+            w_plr_ord AS (
+                PARTITION BY
+                    rw.season_year,
+                    rw.league_id,
+                    rw.player_id
+                ORDER BY
+                    rw.week
+            ),
+            w_prev_plr AS (
+                PARTITION BY
+                    rw.season_year,
+                    rw.league_id,
+                    rw.player_id
+                ORDER BY
+                    rw.week ROWS BETWEEN UNBOUNDED PRECEDING
+                    AND 1 PRECEDING
+            )
+    ),
+    starter_attributed AS (
+        SELECT DISTINCT ON (
+            rwh.season_year,
+            rwh.league_id,
+            rwh.week,
+            rwh.manager_id,
+            rwh.player_id
+        )
+            rwh.season_year,
+            rwh.league_id,
+            rwh.week,
+            rwh.manager_id,
+            rwh.player_id,
+            rwh.actual_fpts,
+            CASE
+                WHEN mpa.action_type IS NOT NULL THEN CASE
+                    WHEN mpa.action_type ILIKE '%TRADE%' THEN 'Traded'::text
+                    WHEN mpa.action_type ILIKE '%WAIVER%'
+                    OR COALESCE(mpa.bid_amount, 0) > 0 THEN 'Waivers'::text
+                    ELSE 'Free Agents'::text
+                END
+                WHEN d.id IS NOT NULL
+                AND NOT (
+                    rwh.min_prev_mgr_id IS NOT NULL
+                    AND (
+                        rwh.min_prev_mgr_id <> rwh.manager_id
+                        OR rwh.max_prev_mgr_id <> rwh.manager_id
+                    )
+                )
+                AND (
+                    pd.first_drop_week IS NULL
+                    OR pd.first_drop_week >= rwh.week
+                ) THEN 'Drafted'::text
+                WHEN stw.week IS NOT NULL
+                AND rwh.prev_mgr_id IS NOT NULL
+                AND rwh.prev_mgr_id <> rwh.manager_id
+                AND rwh.prev_rostered_week = rwh.week - 1
+                AND NOT (
+                    (rwh.week - 1) = ANY (COALESCE(pd.drop_weeks, ARRAY[]::integer[]))
+                    OR rwh.week = ANY (COALESCE(pd.drop_weeks, ARRAY[]::integer[]))
+                ) THEN 'Traded'::text
+                ELSE 'Free Agents'::text
+            END AS acquisition_type
+        FROM
+            roster_with_history rwh
+            LEFT JOIN vffl.draft d ON rwh.season_year = d.season_year
+            AND rwh.league_id = d.league_id
+            AND rwh.manager_id = d.manager_id
+            AND rwh.player_id = d.player_id
+            LEFT JOIN player_drops pd ON rwh.season_year = pd.season_year
+            AND rwh.league_id = pd.league_id
+            AND rwh.player_id = pd.player_id
+            LEFT JOIN synced_tx_weeks stw ON rwh.season_year = stw.season_year
+            AND rwh.league_id = stw.league_id
+            AND rwh.week = stw.week
+            LEFT JOIN manager_player_adds mpa ON rwh.season_year = mpa.season_year
+            AND rwh.league_id = mpa.league_id
+            AND rwh.manager_id = mpa.manager_id
+            AND rwh.player_id = mpa.player_id
+            AND mpa.week <= rwh.week
+        WHERE
+            rwh.is_starter
+        ORDER BY
+            rwh.season_year,
+            rwh.league_id,
+            rwh.week,
+            rwh.manager_id,
+            rwh.player_id,
+            mpa.week DESC NULLS LAST
+    ),
+    bucket_agg AS (
+        SELECT
+            sa.season_year,
+            sa.league_id,
+            sa.manager_id,
+            sa.acquisition_type,
+            sum(sa.actual_fpts) AS raw_fpts,
+            count(*)::integer AS starter_weeks,
+            count(DISTINCT sa.player_id)::integer AS player_count
+        FROM
+            starter_attributed sa
+        GROUP BY
+            sa.season_year,
+            sa.league_id,
+            sa.manager_id,
+            sa.acquisition_type
+    ),
+    team_grid AS (
+        SELECT
+            t.season_year,
+            t.league_id,
+            t.manager_id,
+            b.acquisition_type,
+            b.bucket_order,
+            COALESCE(ba.raw_fpts, 0.0::double precision) AS raw_fpts,
+            COALESCE(ba.starter_weeks, 0) AS starter_weeks,
+            COALESCE(ba.player_count, 0) AS player_count,
+            (stf.season_year IS NOT NULL) AS has_transactions
+        FROM
+            vffl.teams t
+            CROSS JOIN buckets b
+            LEFT JOIN season_tx_flags stf ON t.season_year = stf.season_year
+            LEFT JOIN bucket_agg ba ON t.season_year = ba.season_year
+            AND t.league_id = ba.league_id
+            AND t.manager_id = ba.manager_id
+            AND b.acquisition_type = ba.acquisition_type
+    )
+SELECT
+    tg.season_year,
+    tg.league_id,
+    tg.manager_id,
+    tg.acquisition_type,
+    tg.bucket_order,
+    round(tg.raw_fpts::numeric, 2)::real AS actual_fpts,
+    COALESCE(
+        round(
+            (
+                tg.raw_fpts / NULLIF(
+                    sum(tg.raw_fpts) OVER (
+                        PARTITION BY
+                            tg.season_year,
+                            tg.league_id,
+                            tg.manager_id
+                    ),
+                    0.0::double precision
+                )
+            )::numeric,
+            4
+        )::real,
+        0.0::real
+    ) AS pct_share,
+    tg.starter_weeks,
+    tg.player_count,
+    tg.has_transactions
+FROM
+    team_grid tg;

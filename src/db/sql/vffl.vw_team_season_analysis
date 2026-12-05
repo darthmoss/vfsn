@@ -1,0 +1,496 @@
+WITH
+    league_lookup AS (
+        SELECT DISTINCT
+            leagues.league_id,
+            leagues.name AS league_name
+        FROM
+            vffl.leagues
+    ),
+    completed_week_cutoff AS NOT MATERIALIZED (
+        SELECT
+            l.season_year,
+            l.league_id,
+            CASE
+                WHEN EXISTS (
+                    SELECT
+                        1
+                    FROM
+                        vffl.matchups m
+                    WHERE
+                        m.season_year = l.season_year
+                        AND m.league_id = l.league_id
+                        AND m.week = l.current_week
+                        AND m.matchup_type = 'Championship'
+                )
+                AND NOT EXISTS (
+                    SELECT
+                        1
+                    FROM
+                        vffl.matchups m
+                    WHERE
+                        m.season_year = l.season_year
+                        AND m.league_id = l.league_id
+                        AND m.week = l.current_week
+                        AND COALESCE(m.home_score, 0.0::real) = 0.0::real
+                        AND COALESCE(m.away_score, 0.0::real) = 0.0::real
+                ) THEN l.current_week
+                ELSE GREATEST(l.current_week - 1, 0)
+            END AS max_completed_week
+        FROM
+            vffl.leagues l
+    ),
+    season_tx_flags AS (
+        SELECT DISTINCT
+            tx.season_year
+        FROM
+            vffl.transactions tx
+    ),
+    completed_matchups AS (
+        SELECT
+            m.season_year,
+            m.league_id,
+            m.week,
+            u.manager_id,
+            COALESCE(u.score, 0.0::real)::double precision AS wk_actual_fpts,
+            COALESCE(u.opp_score, 0.0::real)::double precision AS opp_actual_fpts,
+            COALESCE(u.proj, 0.0::real)::double precision AS wk_proj_fpts
+        FROM
+            vffl.matchups m
+            CROSS JOIN LATERAL (
+                VALUES
+                    (m.home_manager_id, m.home_score, m.away_score, m.home_projected),
+                    (m.away_manager_id, m.away_score, m.home_score, m.away_projected)
+            ) AS u (manager_id, score, opp_score, proj)
+            LEFT JOIN completed_week_cutoff cwc ON m.season_year = cwc.season_year
+            AND m.league_id = cwc.league_id
+        WHERE
+            m.week > 0
+            AND u.manager_id IS NOT NULL
+            AND u.score IS NOT NULL
+            AND (
+                cwc.season_year IS NULL
+                OR m.week <= cwc.max_completed_week
+            )
+    ),
+    weekly_enriched AS (
+        SELECT
+            cm.season_year,
+            cm.league_id,
+            cm.week,
+            cm.manager_id,
+            cm.wk_actual_fpts,
+            cm.opp_actual_fpts,
+            cm.wk_proj_fpts,
+            CASE WHEN cm.wk_actual_fpts > cm.opp_actual_fpts THEN 1 ELSE 0 END AS wk_h2h_win,
+            CASE WHEN cm.wk_actual_fpts < cm.opp_actual_fpts THEN 1 ELSE 0 END AS wk_h2h_loss,
+            CASE WHEN cm.wk_actual_fpts = cm.opp_actual_fpts THEN 1 ELSE 0 END AS wk_h2h_tie,
+            (
+                rank() OVER (
+                    PARTITION BY
+                        cm.season_year,
+                        cm.league_id,
+                        cm.week
+                    ORDER BY
+                        cm.wk_actual_fpts ASC
+                ) - 1
+            )::integer AS wk_div_ap_wins,
+            (
+                count(*) OVER (
+                    PARTITION BY
+                        cm.season_year,
+                        cm.league_id,
+                        cm.week,
+                        cm.wk_actual_fpts
+                ) - 1
+            )::integer AS wk_div_ap_ties,
+            (
+                count(*) OVER (
+                    PARTITION BY
+                        cm.season_year,
+                        cm.league_id,
+                        cm.week
+                ) - 1
+            )::integer AS wk_div_ap_opps,
+            (
+                rank() OVER (
+                    PARTITION BY
+                        cm.season_year,
+                        cm.week
+                    ORDER BY
+                        cm.wk_actual_fpts ASC
+                ) - 1
+            )::integer AS wk_ovr_ap_wins,
+            (
+                count(*) OVER (
+                    PARTITION BY
+                        cm.season_year,
+                        cm.week,
+                        cm.wk_actual_fpts
+                ) - 1
+            )::integer AS wk_ovr_ap_ties,
+            (
+                count(*) OVER (
+                    PARTITION BY
+                        cm.season_year,
+                        cm.week
+                ) - 1
+            )::integer AS wk_ovr_ap_opps,
+            rank() OVER (
+                PARTITION BY
+                    cm.season_year,
+                    cm.week
+                ORDER BY
+                    cm.wk_actual_fpts DESC
+            )::integer AS wk_vffl_score_rank
+        FROM
+            completed_matchups cm
+    ),
+    weekly_with_ap_pct AS (
+        SELECT
+            we.*,
+            (we.wk_div_ap_opps - we.wk_div_ap_wins - we.wk_div_ap_ties) AS wk_div_ap_losses,
+            (we.wk_ovr_ap_opps - we.wk_ovr_ap_wins - we.wk_ovr_ap_ties) AS wk_ovr_ap_losses,
+            COALESCE(
+                (we.wk_ovr_ap_wins::double precision + 0.5::double precision * we.wk_ovr_ap_ties::double precision) / NULLIF(we.wk_ovr_ap_opps::double precision, 0.0::double precision),
+                0.0::double precision
+            ) AS wk_ovr_ap_win_pct
+        FROM
+            weekly_enriched we
+    ),
+    weekly_team_best_ranked AS (
+        SELECT
+            wwap.*,
+            row_number() OVER (
+                PARTITION BY
+                    wwap.season_year,
+                    wwap.league_id,
+                    wwap.manager_id
+                ORDER BY
+                    wwap.wk_ovr_ap_win_pct DESC,
+                    wwap.wk_actual_fpts DESC,
+                    wwap.week ASC
+            ) AS best_wk_rn
+        FROM
+            weekly_with_ap_pct wwap
+    ),
+    team_matchup_agg AS (
+        SELECT
+            wtbr.season_year,
+            wtbr.league_id,
+            wtbr.manager_id,
+            count(*)::integer AS completed_weeks,
+            sum(wtbr.wk_h2h_win)::integer AS h2h_wins,
+            sum(wtbr.wk_h2h_loss)::integer AS h2h_losses,
+            sum(wtbr.wk_h2h_tie)::integer AS h2h_ties,
+            sum(wtbr.wk_div_ap_wins)::integer AS div_ap_wins,
+            sum(wtbr.wk_div_ap_losses)::integer AS div_ap_losses,
+            sum(wtbr.wk_div_ap_ties)::integer AS div_ap_ties,
+            sum(wtbr.wk_div_ap_opps::double precision * wtbr.wk_actual_fpts) AS div_ap_pf,
+            sum(wtbr.wk_ovr_ap_wins)::integer AS ovr_ap_wins,
+            sum(wtbr.wk_ovr_ap_losses)::integer AS ovr_ap_losses,
+            sum(wtbr.wk_ovr_ap_ties)::integer AS ovr_ap_ties,
+            sum(wtbr.wk_ovr_ap_opps::double precision * wtbr.wk_actual_fpts) AS ovr_ap_pf,
+            sum(wtbr.wk_actual_fpts) AS total_actual_fpts,
+            sum(wtbr.wk_proj_fpts) AS total_proj_fpts,
+            COALESCE(stddev_samp(wtbr.wk_actual_fpts), 0.0::double precision) AS raw_wk_stddev,
+            COALESCE(max(wtbr.wk_actual_fpts), 0.0::double precision) AS raw_max_wk_fpts,
+            COALESCE(
+                avg(wtbr.wk_ovr_ap_win_pct) FILTER (
+                    WHERE
+                        wtbr.best_wk_rn <= 3
+                ),
+                0.0::double precision
+            ) AS raw_top3_ap_pct,
+            COALESCE(
+                avg(wtbr.wk_actual_fpts) FILTER (
+                    WHERE
+                        wtbr.best_wk_rn <= 3
+                ),
+                0.0::double precision
+            ) AS raw_top3_avg_fpts,
+            count(*) FILTER (
+                WHERE
+                    wtbr.wk_vffl_score_rank <= 3
+            )::integer AS raw_boom_top3_cnt
+        FROM
+            weekly_team_best_ranked wtbr
+        GROUP BY
+            wtbr.season_year,
+            wtbr.league_id,
+            wtbr.manager_id
+    ),
+    team_standings_ranked AS (
+        SELECT
+            tma.*,
+            COALESCE(
+                (tma.h2h_wins::numeric + tma.h2h_ties::numeric * 0.5) / NULLIF(tma.h2h_wins + tma.h2h_losses + tma.h2h_ties, 0)::numeric,
+                0.0::numeric
+            ) AS exact_h2h_win_pct,
+            COALESCE(
+                (tma.div_ap_wins::numeric + tma.div_ap_ties::numeric * 0.5) / NULLIF(tma.div_ap_wins + tma.div_ap_losses + tma.div_ap_ties, 0)::numeric,
+                0.0::numeric
+            ) AS exact_div_ap_win_pct,
+            COALESCE(
+                (tma.ovr_ap_wins::numeric + tma.ovr_ap_ties::numeric * 0.5) / NULLIF(tma.ovr_ap_wins + tma.ovr_ap_losses + tma.ovr_ap_ties, 0)::numeric,
+                0.0::numeric
+            ) AS exact_ovr_ap_win_pct,
+            rank() OVER (
+                PARTITION BY
+                    tma.season_year,
+                    tma.league_id
+                ORDER BY
+                    (
+                        (tma.h2h_wins::numeric + tma.h2h_ties::numeric * 0.5) / NULLIF(tma.h2h_wins + tma.h2h_losses + tma.h2h_ties, 0)::numeric
+                    ) DESC,
+                    tma.total_actual_fpts DESC
+            )::integer AS h2h_standing,
+            rank() OVER (
+                PARTITION BY
+                    tma.season_year,
+                    tma.league_id
+                ORDER BY
+                    (
+                        (tma.div_ap_wins::numeric + tma.div_ap_ties::numeric * 0.5) / NULLIF(tma.div_ap_wins + tma.div_ap_losses + tma.div_ap_ties, 0)::numeric
+                    ) DESC,
+                    tma.div_ap_pf DESC
+            )::integer AS div_ap_standing,
+            rank() OVER (
+                PARTITION BY
+                    tma.season_year
+                ORDER BY
+                    (
+                        (tma.ovr_ap_wins::numeric + tma.ovr_ap_ties::numeric * 0.5) / NULLIF(tma.ovr_ap_wins + tma.ovr_ap_losses + tma.ovr_ap_ties, 0)::numeric
+                    ) DESC,
+                    tma.ovr_ap_pf DESC
+            )::integer AS ovr_ap_standing
+        FROM
+            team_matchup_agg tma
+    ),
+    latest_power AS (
+        SELECT DISTINCT ON (
+            pr.season_year,
+            pr.league_id,
+            pr.manager_id
+        )
+            pr.season_year,
+            pr.league_id,
+            pr.manager_id,
+            pr.std_opt_fpts,
+            pr.std_power_score,
+            pr.std_power_rank,
+            pr.std_perf_var
+        FROM
+            vffl.vw_overall_power_rankings pr
+            LEFT JOIN completed_week_cutoff cwc ON pr.season_year = cwc.season_year
+            AND pr.league_id = cwc.league_id
+        WHERE
+            cwc.season_year IS NULL
+            OR pr.week <= cwc.max_completed_week
+        ORDER BY
+            pr.season_year,
+            pr.league_id,
+            pr.manager_id,
+            pr.week DESC
+    ),
+    base_teams AS (
+        SELECT
+            t.season_year,
+            t.league_id,
+            ll.league_name::varchar(255) AS league_name,
+            t.manager_id,
+            (m.first_name || ' ') || "left" (m.last_name, 1) AS manager_name,
+            t.team_name::varchar(255) AS team_name,
+            t.team_abbrev::varchar(10) AS team_abbrev,
+            t.logo_url,
+            count(*) OVER (
+                PARTITION BY
+                    t.season_year
+            )::integer AS team_count,
+            count(*) OVER (
+                PARTITION BY
+                    t.season_year,
+                    t.league_id
+            )::integer AS div_team_count,
+            COALESCE(tsr.completed_weeks, 0) AS completed_weeks,
+            (stf.season_year IS NOT NULL) AS has_transactions,
+            COALESCE(tsr.h2h_standing, bs.standing, 1) AS h2h_standing,
+            COALESCE(tsr.h2h_wins, 0) AS h2h_wins,
+            COALESCE(tsr.h2h_losses, 0) AS h2h_losses,
+            COALESCE(tsr.h2h_ties, 0) AS h2h_ties,
+            CASE
+                WHEN COALESCE(tsr.h2h_ties, 0) > 0 THEN (((COALESCE(tsr.h2h_wins, 0) || '-') || COALESCE(tsr.h2h_losses, 0)) || '-') || COALESCE(tsr.h2h_ties, 0)
+                ELSE (COALESCE(tsr.h2h_wins, 0) || '-') || COALESCE(tsr.h2h_losses, 0)
+            END AS h2h_record,
+            COALESCE(round(tsr.exact_h2h_win_pct, 3)::real, 0.0::real) AS h2h_win_pct,
+            COALESCE(tsr.div_ap_standing, bs.standing, 1) AS div_ap_standing,
+            COALESCE(tsr.div_ap_wins, 0) AS div_ap_wins,
+            COALESCE(tsr.div_ap_losses, 0) AS div_ap_losses,
+            COALESCE(tsr.div_ap_ties, 0) AS div_ap_ties,
+            CASE
+                WHEN COALESCE(tsr.div_ap_ties, 0) > 0 THEN (((COALESCE(tsr.div_ap_wins, 0) || '-') || COALESCE(tsr.div_ap_losses, 0)) || '-') || COALESCE(tsr.div_ap_ties, 0)
+                ELSE (COALESCE(tsr.div_ap_wins, 0) || '-') || COALESCE(tsr.div_ap_losses, 0)
+            END AS div_ap_record,
+            COALESCE(round(tsr.exact_div_ap_win_pct, 3)::real, 0.0::real) AS div_ap_win_pct,
+            COALESCE(tsr.ovr_ap_standing, bs.standing, 1) AS ovr_ap_standing,
+            COALESCE(tsr.ovr_ap_wins, 0) AS ovr_ap_wins,
+            COALESCE(tsr.ovr_ap_losses, 0) AS ovr_ap_losses,
+            COALESCE(tsr.ovr_ap_ties, 0) AS ovr_ap_ties,
+            CASE
+                WHEN COALESCE(tsr.ovr_ap_ties, 0) > 0 THEN (((COALESCE(tsr.ovr_ap_wins, 0) || '-') || COALESCE(tsr.ovr_ap_losses, 0)) || '-') || COALESCE(tsr.ovr_ap_ties, 0)
+                ELSE (COALESCE(tsr.ovr_ap_wins, 0) || '-') || COALESCE(tsr.ovr_ap_losses, 0)
+            END AS ovr_ap_record,
+            COALESCE(round(tsr.exact_ovr_ap_win_pct, 3)::real, 0.0::real) AS ovr_ap_win_pct,
+            COALESCE(tsr.total_actual_fpts, 0.0::double precision) AS raw_actual_fpts,
+            COALESCE(lp.std_opt_fpts, 0.0::real)::double precision AS raw_optimal_fpts,
+            COALESCE(
+                tsr.total_actual_fpts / NULLIF(COALESCE(lp.std_opt_fpts, 0.0::real)::double precision, 0.0::double precision),
+                0.0::double precision
+            ) AS raw_opt_pct,
+            COALESCE(tsr.total_proj_fpts, 0.0::double precision) AS raw_proj_fpts,
+            COALESCE(
+                tsr.total_actual_fpts / NULLIF(tsr.total_proj_fpts, 0.0::double precision),
+                0.0::double precision
+            ) AS raw_perf_pct,
+            COALESCE(lp.std_power_score, 0.0::real) AS std_power_score,
+            COALESCE(lp.std_power_rank, bs.standing, 1) AS std_power_rank,
+            COALESCE(lp.std_perf_var, 0.0::real) AS std_perf_var,
+            COALESCE(tsr.raw_wk_stddev, 0.0::double precision) AS raw_wk_stddev,
+            -1.0::double precision * COALESCE(tsr.raw_wk_stddev, 0.0::double precision) AS raw_consistency_inv,
+            COALESCE(tsr.raw_top3_ap_pct, 0.0::double precision) AS raw_top3_ap_pct,
+            (
+                COALESCE(tsr.raw_top3_ap_pct, 0.0::double precision) + (0.0001::double precision * COALESCE(tsr.raw_top3_avg_fpts, 0.0::double precision))
+            ) AS raw_boom_composite,
+            COALESCE(tsr.raw_boom_top3_cnt, 0) AS raw_boom_top3_cnt,
+            COALESCE(tsr.raw_max_wk_fpts, 0.0::double precision) AS raw_max_wk_fpts,
+            COALESCE((tsr.exact_h2h_win_pct - tsr.exact_ovr_ap_win_pct)::double precision, 0.0::double precision) AS raw_luck_diff
+        FROM
+            vffl.teams t
+            JOIN vffl.managers m ON t.manager_id = m.id
+            JOIN league_lookup ll ON t.league_id = ll.league_id
+            LEFT JOIN season_tx_flags stf ON t.season_year = stf.season_year
+            LEFT JOIN vffl.baseline_standings bs ON t.season_year = bs.season_year
+            AND t.league_id = bs.league_id
+            AND t.manager_id = bs.manager_id
+            LEFT JOIN team_standings_ranked tsr ON t.season_year = tsr.season_year
+            AND t.league_id = tsr.league_id
+            AND t.manager_id = tsr.manager_id
+            LEFT JOIN latest_power lp ON t.season_year = lp.season_year
+            AND t.league_id = lp.league_id
+            AND t.manager_id = lp.manager_id
+    )
+SELECT
+    b.season_year,
+    b.league_id,
+    b.league_name,
+    b.manager_id,
+    b.manager_name,
+    b.team_name,
+    b.team_abbrev,
+    b.logo_url,
+    b.team_count,
+    b.div_team_count,
+    b.completed_weeks,
+    b.has_transactions,
+    b.h2h_standing,
+    b.h2h_wins,
+    b.h2h_losses,
+    b.h2h_ties,
+    b.h2h_record,
+    b.h2h_win_pct,
+    b.div_ap_standing,
+    b.div_ap_wins,
+    b.div_ap_losses,
+    b.div_ap_ties,
+    b.div_ap_record,
+    b.div_ap_win_pct,
+    b.ovr_ap_standing,
+    b.ovr_ap_wins,
+    b.ovr_ap_losses,
+    b.ovr_ap_ties,
+    b.ovr_ap_record,
+    b.ovr_ap_win_pct,
+    round(b.raw_actual_fpts::numeric, 2)::real AS total_actual_fpts,
+    round(b.raw_optimal_fpts::numeric, 2)::real AS total_optimal_fpts,
+    round(b.raw_opt_pct::numeric, 4)::real AS opt_pct,
+    round(b.raw_proj_fpts::numeric, 2)::real AS total_proj_fpts,
+    round(b.raw_perf_pct::numeric, 4)::real AS perf_pct,
+    b.std_power_score,
+    b.std_power_rank,
+    b.std_perf_var,
+    CASE
+        WHEN b.completed_weeks = 0
+        OR max(b.raw_actual_fpts) OVER w_season = min(b.raw_actual_fpts) OVER w_season THEN 50.0::real
+        ELSE round(
+            (
+                100.0::double precision * (b.raw_actual_fpts - min(b.raw_actual_fpts) OVER w_season) / NULLIF(
+                    max(b.raw_actual_fpts) OVER w_season - min(b.raw_actual_fpts) OVER w_season,
+                    0.0::double precision
+                )
+            )::numeric,
+            1
+        )::real
+    END AS dna_actual_fpts,
+    CASE
+        WHEN b.completed_weeks = 0
+        OR max(b.raw_opt_pct) OVER w_season = min(b.raw_opt_pct) OVER w_season THEN 50.0::real
+        ELSE round(
+            (
+                100.0::double precision * (b.raw_opt_pct - min(b.raw_opt_pct) OVER w_season) / NULLIF(
+                    max(b.raw_opt_pct) OVER w_season - min(b.raw_opt_pct) OVER w_season,
+                    0.0::double precision
+                )
+            )::numeric,
+            1
+        )::real
+    END AS dna_opt_pct,
+    CASE
+        WHEN b.completed_weeks = 0
+        OR max(b.raw_consistency_inv) OVER w_season = min(b.raw_consistency_inv) OVER w_season THEN 50.0::real
+        ELSE round(
+            (
+                100.0::double precision * (b.raw_consistency_inv - min(b.raw_consistency_inv) OVER w_season) / NULLIF(
+                    max(b.raw_consistency_inv) OVER w_season - min(b.raw_consistency_inv) OVER w_season,
+                    0.0::double precision
+                )
+            )::numeric,
+            1
+        )::real
+    END AS dna_consistency,
+    CASE
+        WHEN b.completed_weeks = 0
+        OR max(b.raw_boom_composite) OVER w_season = min(b.raw_boom_composite) OVER w_season THEN 50.0::real
+        ELSE round(
+            (
+                100.0::double precision * (b.raw_boom_composite - min(b.raw_boom_composite) OVER w_season) / NULLIF(
+                    max(b.raw_boom_composite) OVER w_season - min(b.raw_boom_composite) OVER w_season,
+                    0.0::double precision
+                )
+            )::numeric,
+            1
+        )::real
+    END AS dna_boom,
+    CASE
+        WHEN b.completed_weeks = 0
+        OR max(b.raw_luck_diff) OVER w_season = min(b.raw_luck_diff) OVER w_season THEN 50.0::real
+        ELSE round(
+            (
+                100.0::double precision * (b.raw_luck_diff - min(b.raw_luck_diff) OVER w_season) / NULLIF(
+                    max(b.raw_luck_diff) OVER w_season - min(b.raw_luck_diff) OVER w_season,
+                    0.0::double precision
+                )
+            )::numeric,
+            1
+        )::real
+    END AS dna_luck,
+    round(b.raw_wk_stddev::numeric, 2)::real AS raw_wk_stddev,
+    round(b.raw_top3_ap_pct::numeric, 4)::real AS raw_top3_ap_pct,
+    b.raw_boom_top3_cnt,
+    round(b.raw_max_wk_fpts::numeric, 2)::real AS raw_max_wk_fpts,
+    round(b.raw_luck_diff::numeric, 4)::real AS raw_luck_win_pct_diff
+FROM
+    base_teams b
+WINDOW
+    w_season AS (
+        PARTITION BY
+            b.season_year
+    );
