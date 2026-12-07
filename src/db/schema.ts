@@ -379,6 +379,9 @@ export const vfflVwPlayerStats = vffl.view("vw_player_stats", {
   defIntPts: real("def_int_pts"),
   defSacksPts: real("def_sacks_pts"),
   defTdPts: real("def_td_pts"),
+
+  // Appended Columns
+  dropRate: real("drop_rate"), // catch-rate proxy: 1 - rec / NULLIF(targets, 0)
 }).existing();
 
 // Division All-Play Matchups (10-Team)

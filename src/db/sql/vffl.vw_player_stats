@@ -4,6 +4,7 @@ WITH
             ps.season_year,
             ps.week,
             ps.player_id,
+            p.nfl_id,
             max(ps.opponent_id) AS opponent_id,
             round(COALESCE(sum(ps.stat_points), 0::real)::numeric, 2)::real AS actual_fpts,
             COALESCE(sum(ps.stat_value) FILTER (WHERE ps.stat_id = 'passingCompletions'), 0::real)::real AS pass_cmp,
@@ -182,10 +183,12 @@ WITH
             )::real AS def_td_pts
         FROM
             vffl.player_stats ps
+            JOIN vffl.players p ON ps.player_id = p.id
         GROUP BY
             ps.season_year,
             ps.week,
-            ps.player_id
+            ps.player_id,
+            p.nfl_id
     ),
     enriched_stats AS (
         SELECT
@@ -194,7 +197,7 @@ WITH
             ps.player_id,
             p.name AS player_name,
             p."position",
-            p.nfl_id,
+            ps.nfl_id,
             n.abbrev AS nfl_abbrev,
             n.location AS nfl_location,
             n.name AS nfl_name,
@@ -212,7 +215,7 @@ WITH
             COALESCE(round((ps.rush_yds / NULLIF(ps.rush_att, 0::real))::numeric, 2)::real, 0::real) AS avg_rush_yds,
             ps.rush_td,
             CASE
-                WHEN p.nfl_id IS NOT NULL THEN COALESCE(
+                WHEN ps.nfl_id IS NOT NULL THEN COALESCE(
                     round(
                         (
                             ps.rush_att / NULLIF(
@@ -220,7 +223,7 @@ WITH
                                     PARTITION BY
                                         ps.season_year,
                                         ps.week,
-                                        p.nfl_id
+                                        ps.nfl_id
                                 ),
                                 0::real
                             )
@@ -234,7 +237,7 @@ WITH
             ps.rec,
             ps.targets,
             CASE
-                WHEN p.nfl_id IS NOT NULL THEN COALESCE(
+                WHEN ps.nfl_id IS NOT NULL THEN COALESCE(
                     round(
                         (
                             ps.targets / NULLIF(
@@ -242,7 +245,7 @@ WITH
                                     PARTITION BY
                                         ps.season_year,
                                         ps.week,
-                                        p.nfl_id
+                                        ps.nfl_id
                                 ),
                                 0::real
                             )
@@ -284,11 +287,12 @@ WITH
             ps.fumbles_forced_pts,
             ps.def_int_pts,
             ps.def_sacks_pts,
-            ps.def_td_pts
+            ps.def_td_pts,
+            round((1::real - ps.rec / NULLIF(ps.targets, 0::real))::numeric, 3)::real AS drop_rate
         FROM
             pivoted_stats ps
             JOIN vffl.players p ON ps.player_id = p.id
-            LEFT JOIN vffl.nfl n ON p.nfl_id = n.id
+            LEFT JOIN vffl.nfl n ON ps.nfl_id = n.id
             LEFT JOIN vffl.nfl opp ON ps.opponent_id = opp.id
     )
 SELECT
@@ -349,6 +353,7 @@ SELECT
     fumbles_forced_pts,
     def_int_pts,
     def_sacks_pts,
-    def_td_pts
+    def_td_pts,
+    drop_rate
 FROM
     enriched_stats;

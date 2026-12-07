@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gt, inArray, max } from "drizzle-orm";
 import { db } from "@/db";
-import { vfflLeagues, vfflVwPlayerStats } from "@/db/schema";
+import { vfflLeagues, vfflPlayerStats, vfflVwPlayerStats } from "@/db/schema";
 import BroadcastLoader from "@/components/vffl/BroadcastLoader";
 import PositionGroupToggle from "@/components/vffl/who-should-i-start/PositionGroupToggle";
 import ComparisonWorkspace from "@/components/vffl/who-should-i-start/ComparisonWorkspace";
@@ -71,8 +71,9 @@ export default async function WhoShouldIStartPage({
   // Preseason fallback: roll back to the latest season with stats on file
   if (rows.length === 0) {
     const [latest] = await db
-      .select({ seasonYear: max(vfflVwPlayerStats.seasonYear) })
-      .from(vfflVwPlayerStats);
+      // Base table, not the view: identical result, avoids pivoting the full view.
+      .select({ seasonYear: max(vfflPlayerStats.seasonYear) })
+      .from(vfflPlayerStats);
     if (latest?.seasonYear && latest.seasonYear !== seasonYear) {
       seasonYear = latest.seasonYear;
       rows = await fetchPositionPool(config, seasonYear);
