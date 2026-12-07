@@ -1,0 +1,10 @@
+{
+  "name": "vfsn-team",
+  "displayName": "VFSN Team",
+  "description": "VFSN specialist subagents for database & Drizzle ORM (db-specialist), Next.js & Tailwind UI (ui-architect), and Python/ESPN data pipelines (data-engineer).",
+  "suggestedPrompts": [
+    "Invoke db-specialist and ui-architect in parallel to inspect a feature",
+    "Have db-specialist review a SQL view and Drizzle schema mapping",
+    "Have data-engineer inspect an ESPN extractor script"
+  ]
+}
