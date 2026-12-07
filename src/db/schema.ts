@@ -1260,6 +1260,45 @@ export const vfflVwTeamPlayerWeekly = vffl.view("vw_team_player_weekly", {
 }).existing();
 
 // -----------------------------------------------------------------------------
+// Defense Analysis View
+// -----------------------------------------------------------------------------
+export const vfflVwDefenseAnalysis = vffl.view("vw_defense_analysis", {
+  // Identity & Metadata
+  seasonYear: integer("season_year"),
+  nflId: integer("nfl_id"),
+  nflAbbrev: varchar("nfl_abbrev", { length: 10 }),
+  nflName: varchar("nfl_name", { length: 255 }),
+  gamesPlayed: integer("games_played"),
+
+  // Vs Avg (Weekly Average PVO)
+  pvoTotal: real("pvo_total"),
+  pvoQb: real("pvo_qb"),
+  pvoRb: real("pvo_rb"),
+  pvoWr: real("pvo_wr"),
+  pvoTe: real("pvo_te"),
+  pvoK: real("pvo_k"),
+  pvoDst: real("pvo_dst"),
+
+  // Points Total (Cumulative Season FPTS)
+  fptsTotal: real("fpts_total"),
+  fptsTotalQb: real("fpts_total_qb"),
+  fptsTotalRb: real("fpts_total_rb"),
+  fptsTotalWr: real("fpts_total_wr"),
+  fptsTotalTe: real("fpts_total_te"),
+  fptsTotalK: real("fpts_total_k"),
+  fptsTotalDst: real("fpts_total_dst"),
+
+  // Points Avg (Weekly Average FPTS)
+  fptsAvgTotal: real("fpts_avg_total"),
+  fptsAvgQb: real("fpts_avg_qb"),
+  fptsAvgRb: real("fpts_avg_rb"),
+  fptsAvgWr: real("fpts_avg_wr"),
+  fptsAvgTe: real("fpts_avg_te"),
+  fptsAvgK: real("fpts_avg_k"),
+  fptsAvgDst: real("fpts_avg_dst"),
+}).existing();
+
+// -----------------------------------------------------------------------------
 // 2. NCAA: Pick-10 Challenge
 // -----------------------------------------------------------------------------
 export const ncaa = pgSchema("ncaa");
