@@ -1299,6 +1299,79 @@ export const vfflVwDefenseAnalysis = vffl.view("vw_defense_analysis", {
 }).existing();
 
 // -----------------------------------------------------------------------------
+// Season Records Views
+// -----------------------------------------------------------------------------
+export const vfflVwSeasonRecordsBase = vffl.view("vw_season_records_base", {
+  seasonYear: integer("season_year"),
+  scope: text("scope"),
+  seasonType: text("season_type"),
+  leagueId: integer("league_id"),
+  leagueName: varchar("league_name", { length: 255 }),
+  managerId: integer("manager_id"),
+  managerName: text("manager_name"),
+  teamName: varchar("team_name", { length: 255 }),
+  gamesPlayed: integer("games_played"),
+  wins: integer("wins"),
+  losses: integer("losses"),
+  ties: integer("ties"),
+  winPct: real("win_pct"),
+  pointsFor: real("points_for"),
+  pointsAgainst: real("points_against"),
+  avgPf: real("avg_pf"),
+  avgPa: real("avg_pa"),
+  avgPointDiff: real("avg_point_diff"),
+  medianWins: integer("median_wins"),
+  medianLosses: integer("median_losses"),
+  medianTies: integer("median_ties"),
+  vsMedianPct: real("vs_median_pct"),
+  topHalfWeeks: integer("top_half_weeks"),
+  bottomHalfWeeks: integer("bottom_half_weeks"),
+  topHalfPct: real("top_half_pct"),
+  highScoreWeeks: integer("high_score_weeks"),
+  allPlayWins: integer("all_play_wins"),
+  allPlayLosses: integer("all_play_losses"),
+  allPlayTies: integer("all_play_ties"),
+  allPlayWinPct: real("all_play_win_pct"),
+  blowoutLosses30: integer("blowout_losses_30"),
+  blowoutWins30: integer("blowout_wins_30"),
+  luckScore: real("luck_score"),
+  actualWins: real("actual_wins"),
+  deservedWins: real("deserved_wins"),
+  seasonLeagueAvgPpg: real("season_league_avg_ppg"),
+  scheduleIndex: real("schedule_index"),
+}).existing();
+
+export const vfflVwSeasonRecordBacking = vffl.view("vw_season_record_backing", {
+  seasonYear: integer("season_year"),
+  week: integer("week"),
+  scope: text("scope"),
+  leagueId: integer("league_id"),
+  managerId: integer("manager_id"),
+  managerName: text("manager_name"),
+  teamName: varchar("team_name", { length: 255 }),
+  opponentManagerId: integer("opponent_manager_id"),
+  opponentManagerName: text("opponent_manager_name"),
+  opponentTeamName: varchar("opponent_team_name", { length: 255 }),
+  pointsFor: real("points_for"),
+  pointsAgainst: real("points_against"),
+  margin: real("margin"),
+  result: text("result"),
+  weeklyMedian: real("weekly_median"),
+  vsMedianResult: text("vs_median_result"),
+  weeklyRank: integer("weekly_rank"),
+  isHighScoreWeek: boolean("is_high_score_week"),
+  isTopHalf: boolean("is_top_half"),
+  weeklyAllPlayWins: integer("weekly_all_play_wins"),
+  weeklyAllPlayLosses: integer("weekly_all_play_losses"),
+  weeklyAllPlayTies: integer("weekly_all_play_ties"),
+  isBlowoutLoss30: boolean("is_blowout_loss_30"),
+  isBlowoutWin30: boolean("is_blowout_win_30"),
+  gameLuck: real("game_luck"),
+  deservedWinProb: real("deserved_win_prob"),
+  luckCategory: text("luck_category"),
+}).existing();
+
+// -----------------------------------------------------------------------------
 // 2. NCAA: Pick-10 Challenge
 // -----------------------------------------------------------------------------
 export const ncaa = pgSchema("ncaa");
