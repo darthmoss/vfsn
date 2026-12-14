@@ -94,7 +94,7 @@ export default function SeasonRecordsHeader({
           className="text-3xl font-black uppercase tracking-tight leading-none"
           style={{ color: HIGHLIGHT }}
         >
-          Season Records
+          Hall of Fame : Season Records
         </h1>
         <div className="flex flex-row items-center gap-2 text-xs font-bold opacity-80 pt-0.5">
           <span>

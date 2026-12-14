@@ -1,22 +1,51 @@
-export default function CareerPage() {
+import {
+  CAREER_RECORD_CATEGORIES,
+  type CareerRecordCategory,
+} from "@/lib/vffl/career-records-types";
+import {
+  getCareerRecordsData,
+  parseCareerAggregation,
+  parseCareerScope,
+  parseCareerWindow,
+} from "@/lib/vffl/career-records-queries";
+import CareerRecordsClient from "@/components/vffl/career-records/CareerRecordsClient";
+
+export const dynamic = "force-dynamic";
+
+interface CareerPageProps {
+  searchParams: Promise<{
+    scope?: string;
+    window?: string;
+    aggregation?: string;
+    category?: string;
+  }>;
+}
+
+function parseCareerCategory(raw: string | undefined): CareerRecordCategory {
+  const normalized = raw?.toLowerCase();
+  const match = CAREER_RECORD_CATEGORIES.find((c) => c === normalized);
+  return match ?? "winning";
+}
+
+export default async function CareerPage({ searchParams }: CareerPageProps) {
+  const resolved = await searchParams;
+  const scope = parseCareerScope(resolved.scope);
+  const windowFilter = parseCareerWindow(resolved.window);
+  const aggregation = parseCareerAggregation(resolved.aggregation);
+  const initialCategory = parseCareerCategory(resolved.category);
+
+  const payload = await getCareerRecordsData({
+    scope,
+    window: windowFilter,
+    aggregation,
+  });
+
   return (
-    <div className="bg-[var(--vfsn-surface)] border border-[var(--vfsn-border)] rounded-xl overflow-hidden">
-      
-      {/* Replicated .team-card-header */}
-      <div className="px-5 py-4 bg-white/[0.03] border-b border-[var(--vfsn-border)] flex justify-between items-center">
-        <h1 className="text-[1.1rem] font-bold text-[var(--vfsn-text)] m-0 flex-1">
-          Hall of Fame: Career
-        </h1>
-        {/* Placeholder for future action buttons, like your CSV Export */}
-      </div>
-
-      {/* Main Content Area */}
-      <div className="p-5">
-        <p className="text-sm font-medium opacity-60">
-          Data integration and tables are currently under construction.
-        </p>
-      </div>
-
+    <div className="w-full max-w-[1800px] mx-auto pr-8 space-y-8 text-[var(--vfsn-text)]">
+      <CareerRecordsClient
+        payload={payload}
+        initialCategory={initialCategory}
+      />
     </div>
   );
 }
