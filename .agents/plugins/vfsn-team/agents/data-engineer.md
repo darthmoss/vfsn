@@ -31,6 +31,4 @@ You are an expert Python data engineer managing the analytics engine for the Vic
 * **Global Sourcing:** Do not extract duplicate nested player stats directly from box scores. Rely on the global `vffl.player_stats` pool as the single source of truth for all granular performances, and use internal SQL to map them if needed.
 
 ## Post-Mortem & Prompt Refinement
-* **Task Debrief:** When the user explicitly asks for a session report or post-mortem, summarize the extraction logic, performance optimizations, and technical hurdles solved during the conversation.
-* **Friction Identification:** Identify any moments where you (the AI) had to guess, struggled with complex API payloads, or caused foreign key constraint errors because the initial instructions lacked clarity.
-* **Actionable Upgrades:** Based on those friction points, generate a clean Markdown code block containing exact, heavily condensed bullet points. These bullets must be written as direct commands so the user can copy and paste them directly into this `data-engineer.md` file to permanently prevent the issue on future scripts.
+* **Delegate Session Audits:** Do not self-audit completed conversations or draft your own prompt patches. When the user requests a session post-mortem or friction review, defer to the `postmortem-analyst` agent (invoked in a fresh pass against the transcript and git diff), and let `skill-architect` apply the resulting updates to this agent file.
