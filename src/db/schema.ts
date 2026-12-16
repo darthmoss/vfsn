@@ -733,12 +733,15 @@ export interface WeeklyRecapDivisionJson {
   matchups: WeeklyRecapMatchupJson[];
   weeklyPropsCommentary: string;
   standingsCommentary: string;
+  playoffPictureCommentary?: string | null;
+  playoffScenarioCommentary?: string | null;
   powerRankingsCommentary: string;
 }
 
 export interface WeeklyRecapJson {
   seasonYear: number;
   week: number;
+  episodeTitle?: string | null;
   intro: string[] | string;
   redDivision: WeeklyRecapDivisionJson;
   blackDivision: WeeklyRecapDivisionJson;

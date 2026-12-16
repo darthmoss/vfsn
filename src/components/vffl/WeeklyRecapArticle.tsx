@@ -2,9 +2,16 @@ import type { ReactNode } from "react";
 import StandingsTable from "@/components/vffl/StandingsTable";
 import PowerRankingsTable from "@/components/vffl/PowerRankingsTable";
 import WeeklyPropsGrid from "@/components/vffl/WeeklyPropsGrid";
-import type {
-  DivisionRecapBundle,
-  WeeklyRecapRow,
+import PlayoffScenariosPanel from "@/components/vffl/PlayoffScenariosPanel";
+import PlayoffBracket from "@/components/vffl/playoffs/PlayoffBracket";
+import PlayoffUndercard from "@/components/vffl/playoffs/PlayoffUndercard";
+import RoundRobinBoard from "@/components/vffl/playoffs/RoundRobinBoard";
+import NonPlayoffGames from "@/components/vffl/playoffs/NonPlayoffGames";
+import {
+  getWeeklyRecapStage,
+  type DivisionRecapBundle,
+  type WeeklyRecapRow,
+  type WeeklyRecapSectionKey,
 } from "@/app/vffl/weekly-recaps/mockData";
 
 interface WeeklyRecapArticleProps {
@@ -184,6 +191,7 @@ export default function WeeklyRecapArticle({
   }
 
   const { recapJson } = recapRow;
+  const stage = getWeeklyRecapStage(seasonYear, week);
   const introParagraphs = normalizeParagraphs(recapJson.intro);
   const outroParagraphs = normalizeParagraphs(recapJson.outro);
 
@@ -203,13 +211,13 @@ export default function WeeklyRecapArticle({
             className="text-[10px] font-extrabold uppercase tracking-[0.18em]"
             style={{ color: "var(--nav-highlight, var(--vfsn-accent-1))" }}
           >
-            Season {seasonYear} • Week {week} Columnist Feature
+            Season {seasonYear} • Week {week} • {stage.stageLabel}
           </span>
           <h2
             className="text-2xl sm:text-3xl font-black uppercase tracking-tight m-0"
             style={{ color: "var(--nav-text, var(--vfsn-text))" }}
           >
-            Opening Monologue
+            {recapJson.episodeTitle || "Opening Monologue"}
           </h2>
         </header>
 
@@ -234,6 +242,8 @@ export default function WeeklyRecapArticle({
           standingsRows,
           teamMatchupsMap,
           powerRankingsRows,
+          playoffBracket,
+          playoffScenarios,
         } = divBundle;
 
         const matchups = recapSection?.matchups ?? [];
@@ -243,9 +253,358 @@ export default function WeeklyRecapArticle({
         const standingsParagraphs = normalizeParagraphs(
           recapSection?.standingsCommentary
         );
+        const playoffPictureParagraphs = normalizeParagraphs(
+          recapSection?.playoffPictureCommentary ?? undefined
+        );
+        const playoffScenarioParagraphs = normalizeParagraphs(
+          recapSection?.playoffScenarioCommentary ?? undefined
+        );
         const powerParagraphs = normalizeParagraphs(
           recapSection?.powerRankingsCommentary
         );
+
+        const renderMatchupsSection = () => (
+          <div id={`${anchorPrefix}-box-scores`} className="scroll-mt-24">
+            <div className="flex flex-col gap-10">
+              {matchups.map((m, mIdx) => {
+                const winnerMgr = m.winningManager ?? m.winningMgr;
+                const loserMgr = m.losingManager ?? m.losingMgr;
+                const matchupAnchorId = `${anchorPrefix}-matchup-${
+                  m.matchupRank ?? mIdx + 1
+                }`;
+
+                return (
+                  <div
+                    key={m.matchupId ?? mIdx}
+                    id={matchupAnchorId}
+                    className="scroll-mt-24 flex flex-col gap-5"
+                  >
+                    {/* Matchup Sub-Heading: Themed Container with matchup_title, Winning Team & Score, Losing Team & Score */}
+                    <div
+                      className="not-prose w-full rounded-[12px] border border-[var(--vfsn-border)] px-5 py-4 shadow-[0_4px_20px_rgba(0,0,0,0.25)] flex flex-col gap-1.5 transition-colors duration-300"
+                      style={{
+                        backgroundColor:
+                          "var(--nav-background, var(--vfsn-surface))",
+                        color: "var(--nav-text, var(--vfsn-text))",
+                        borderLeft:
+                          "4px solid var(--nav-highlight, var(--vfsn-accent-1))",
+                      }}
+                    >
+                      {m.matchupTitle && (
+                        <span
+                          className="text-[10px] font-extrabold uppercase tracking-[0.18em]"
+                          style={{
+                            color:
+                              "var(--nav-highlight, var(--vfsn-accent-1))",
+                          }}
+                        >
+                          {m.matchupTitle}
+                        </span>
+                      )}
+
+                      <h3 className="text-lg sm:text-xl font-black tracking-tight m-0 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                        <span
+                          style={{
+                            color:
+                              "var(--nav-highlight, var(--vfsn-accent-1))",
+                          }}
+                        >
+                          {m.winningTeam}{" "}
+                          <span className="tabular-nums">
+                            ({formatMatchupScore(m.winningScore)})
+                          </span>
+                        </span>
+                        {winnerMgr && (
+                          <span className="text-xs font-bold uppercase tracking-wider opacity-65">
+                            {winnerMgr}
+                          </span>
+                        )}
+                        <span className="text-xs font-extrabold uppercase tracking-widest opacity-55">
+                          def.
+                        </span>
+                        <span
+                          style={{
+                            color: "var(--nav-text, var(--vfsn-text))",
+                          }}
+                          className="opacity-90"
+                        >
+                          {m.losingTeam}{" "}
+                          <span className="tabular-nums">
+                            ({formatMatchupScore(m.losingScore)})
+                          </span>
+                        </span>
+                        {loserMgr && (
+                          <span className="text-xs font-bold uppercase tracking-wider opacity-65">
+                            {loserMgr}
+                          </span>
+                        )}
+                      </h3>
+                    </div>
+
+                    {/* 3-Paragraph Matchup Narrative (Unboxed Editorial Flow with Inline Starter Citation Pills) */}
+                    <div className="flex flex-col gap-4 text-[15px] sm:text-base leading-relaxed font-normal opacity-95">
+                      {m.introParagraph && (
+                        <p className="m-0">{m.introParagraph}</p>
+                      )}
+                      {m.winnerParagraph && (
+                        <p className="m-0">
+                          {renderParagraphWithCitationPills(m.winnerParagraph)}
+                        </p>
+                      )}
+                      {m.loserParagraph && (
+                        <p className="m-0">
+                          {renderParagraphWithCitationPills(m.loserParagraph)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+
+        const renderWeeklyPropsSection = () => (
+          <div
+            id={`${anchorPrefix}-weekly-props`}
+            className="scroll-mt-24 flex flex-col gap-6"
+          >
+            <div
+              className="not-prose w-full rounded-[12px] border border-[var(--vfsn-border)] px-5 py-4 shadow-[0_4px_20px_rgba(0,0,0,0.25)] flex flex-col gap-1 transition-colors duration-300"
+              style={{
+                backgroundColor: "var(--nav-background, var(--vfsn-surface))",
+                color: "var(--nav-text, var(--vfsn-text))",
+                borderLeft:
+                  "4px solid var(--nav-highlight, var(--vfsn-accent-1))",
+              }}
+            >
+              <span
+                className="text-[10px] font-extrabold uppercase tracking-[0.18em]"
+                style={{
+                  color: "var(--nav-highlight, var(--vfsn-accent-1))",
+                }}
+              >
+                {divisionKey} • Trophy Case
+              </span>
+              <h3
+                className="text-xl sm:text-2xl font-black uppercase tracking-tight m-0"
+                style={{ color: "var(--nav-text, var(--vfsn-text))" }}
+              >
+                Weekly Props
+              </h3>
+            </div>
+
+            <div className="flex flex-col gap-4 text-[15px] sm:text-base leading-relaxed font-normal opacity-95">
+              {propsParagraphs.map((p, idx) => (
+                <p key={idx} className="m-0">
+                  {p}
+                </p>
+              ))}
+            </div>
+
+            <WeeklyPropsGrid propsList={weeklyProps} />
+          </div>
+        );
+
+        const renderStandingsSection = () => (
+          <div
+            id={`${anchorPrefix}-standings`}
+            className="scroll-mt-24 flex flex-col gap-6"
+          >
+            <div
+              className="not-prose w-full rounded-[12px] border border-[var(--vfsn-border)] px-5 py-4 shadow-[0_4px_20px_rgba(0,0,0,0.25)] flex flex-col gap-1 transition-colors duration-300"
+              style={{
+                backgroundColor: "var(--nav-background, var(--vfsn-surface))",
+                color: "var(--nav-text, var(--vfsn-text))",
+                borderLeft:
+                  "4px solid var(--nav-highlight, var(--vfsn-accent-1))",
+              }}
+            >
+              <span
+                className="text-[10px] font-extrabold uppercase tracking-[0.18em]"
+                style={{
+                  color: "var(--nav-highlight, var(--vfsn-accent-1))",
+                }}
+              >
+                {divisionKey} • Playoff Race
+              </span>
+              <h3
+                className="text-xl sm:text-2xl font-black uppercase tracking-tight m-0"
+                style={{ color: "var(--nav-text, var(--vfsn-text))" }}
+              >
+                Standings
+              </h3>
+            </div>
+
+            <div className="flex flex-col gap-4 text-[15px] sm:text-base leading-relaxed font-normal opacity-95">
+              {standingsParagraphs.map((p, idx) => (
+                <p key={idx} className="m-0">
+                  {p}
+                </p>
+              ))}
+            </div>
+
+            <div className="not-prose w-full">
+              <StandingsTable
+                rows={standingsRows}
+                viewMode="H2H"
+                teamMatchupsMap={teamMatchupsMap}
+                seasonYear={seasonYear}
+                week={week}
+              />
+            </div>
+          </div>
+        );
+
+        const renderPlayoffPictureSection = (includeScenarios: boolean) => (
+          <div
+            id={`${anchorPrefix}-playoff-picture`}
+            className="scroll-mt-24 flex flex-col gap-6"
+          >
+            <div
+              className="not-prose w-full rounded-[12px] border border-[var(--vfsn-border)] px-5 py-4 shadow-[0_4px_20px_rgba(0,0,0,0.25)] flex flex-col gap-1 transition-colors duration-300"
+              style={{
+                backgroundColor: "var(--nav-background, var(--vfsn-surface))",
+                color: "var(--nav-text, var(--vfsn-text))",
+                borderLeft:
+                  "4px solid var(--nav-highlight, var(--vfsn-accent-1))",
+              }}
+            >
+              <span
+                className="text-[10px] font-extrabold uppercase tracking-[0.18em]"
+                style={{
+                  color: "var(--nav-highlight, var(--vfsn-accent-1))",
+                }}
+              >
+                {divisionKey} •{" "}
+                {includeScenarios
+                  ? "Playoff Race & Scenarios"
+                  : "Postseason Bracket"}
+              </span>
+              <h3
+                className="text-xl sm:text-2xl font-black uppercase tracking-tight m-0"
+                style={{ color: "var(--nav-text, var(--vfsn-text))" }}
+              >
+                {includeScenarios
+                  ? "Playoff Picture & Scenarios"
+                  : "Playoff Picture"}
+              </h3>
+            </div>
+
+            {playoffPictureParagraphs.length > 0 && (
+              <div className="flex flex-col gap-4 text-[15px] sm:text-base leading-relaxed font-normal opacity-95">
+                {playoffPictureParagraphs.map((p, idx) => (
+                  <p key={idx} className="m-0">
+                    {renderParagraphWithCitationPills(p)}
+                  </p>
+                ))}
+              </div>
+            )}
+
+            {playoffBracket && playoffBracket.hasSeeds && (
+              <div className="not-prose w-full flex flex-col gap-6">
+                <PlayoffBracket
+                  data={playoffBracket}
+                  divisionLabel={divisionKey}
+                />
+                <PlayoffUndercard
+                  moneyGame={playoffBracket.moneyGame}
+                  consolation={playoffBracket.consolation}
+                />
+                {playoffBracket.roundRobin && (
+                  <RoundRobinBoard data={playoffBracket.roundRobin} />
+                )}
+                {playoffBracket.nonPlayoffWeeks && (
+                  <NonPlayoffGames weeks={playoffBracket.nonPlayoffWeeks} />
+                )}
+              </div>
+            )}
+
+            {includeScenarios && playoffScenarioParagraphs.length > 0 && (
+              <div className="flex flex-col gap-4 text-[15px] sm:text-base leading-relaxed font-normal opacity-95">
+                {playoffScenarioParagraphs.map((p, idx) => (
+                  <p key={idx} className="m-0">
+                    {renderParagraphWithCitationPills(p)}
+                  </p>
+                ))}
+              </div>
+            )}
+
+            {includeScenarios && playoffScenarios && (
+              <div className="not-prose w-full">
+                <PlayoffScenariosPanel scenarios={playoffScenarios} />
+              </div>
+            )}
+          </div>
+        );
+
+        const renderPowerRankingsSection = () => (
+          <div
+            id={`${anchorPrefix}-power-rankings`}
+            className="scroll-mt-24 flex flex-col gap-6"
+          >
+            <div
+              className="not-prose w-full rounded-[12px] border border-[var(--vfsn-border)] px-5 py-4 shadow-[0_4px_20px_rgba(0,0,0,0.25)] flex flex-col gap-1 transition-colors duration-300"
+              style={{
+                backgroundColor: "var(--nav-background, var(--vfsn-surface))",
+                color: "var(--nav-text, var(--vfsn-text))",
+                borderLeft:
+                  "4px solid var(--nav-highlight, var(--vfsn-accent-1))",
+              }}
+            >
+              <span
+                className="text-[10px] font-extrabold uppercase tracking-[0.18em]"
+                style={{
+                  color: "var(--nav-highlight, var(--vfsn-accent-1))",
+                }}
+              >
+                {divisionKey} • Z-Score Analytics
+              </span>
+              <h3
+                className="text-xl sm:text-2xl font-black uppercase tracking-tight m-0"
+                style={{ color: "var(--nav-text, var(--vfsn-text))" }}
+              >
+                Power Rankings
+              </h3>
+            </div>
+
+            <div className="flex flex-col gap-4 text-[15px] sm:text-base leading-relaxed font-normal opacity-95">
+              {powerParagraphs.map((p, idx) => (
+                <p key={idx} className="m-0">
+                  {p}
+                </p>
+              ))}
+            </div>
+
+            <div className="not-prose w-full">
+              <PowerRankingsTable
+                rows={powerRankingsRows}
+                scope="div"
+                time="std"
+                seasonYear={seasonYear}
+                week={week}
+                division={divisionKey}
+              />
+            </div>
+          </div>
+        );
+
+        const renderDivisionSection = (sectionKey: WeeklyRecapSectionKey) => {
+          switch (sectionKey) {
+            case "matchups":
+              return renderMatchupsSection();
+            case "weeklyProps":
+              return renderWeeklyPropsSection();
+            case "standings":
+              return renderStandingsSection();
+            case "playoffPictureAndScenarios":
+              return renderPlayoffPictureSection(true);
+            case "playoffPicture":
+              return renderPlayoffPictureSection(false);
+            case "powerRankings":
+              return renderPowerRankingsSection();
+          }
+        };
 
         return (
           <section
@@ -277,253 +636,12 @@ export default function WeeklyRecapArticle({
               </h2>
             </header>
 
-            {/* 2A. Matchups / Box Scores Subsection */}
-            <div id={`${anchorPrefix}-box-scores`} className="scroll-mt-24">
-              <div className="flex flex-col gap-10">
-                {matchups.map((m, mIdx) => {
-                  const winnerMgr = m.winningManager ?? m.winningMgr;
-                  const loserMgr = m.losingManager ?? m.losingMgr;
-                  const matchupAnchorId = `${anchorPrefix}-matchup-${
-                    m.matchupRank ?? mIdx + 1
-                  }`;
-
-                  return (
-                    <div
-                      key={m.matchupId ?? mIdx}
-                      id={matchupAnchorId}
-                      className="scroll-mt-24 flex flex-col gap-5"
-                    >
-                      {/* Matchup Sub-Heading: Themed Container with matchup_title, Winning Team & Score, Losing Team & Score */}
-                      <div
-                        className="not-prose w-full rounded-[12px] border border-[var(--vfsn-border)] px-5 py-4 shadow-[0_4px_20px_rgba(0,0,0,0.25)] flex flex-col gap-1.5 transition-colors duration-300"
-                        style={{
-                          backgroundColor:
-                            "var(--nav-background, var(--vfsn-surface))",
-                          color: "var(--nav-text, var(--vfsn-text))",
-                          borderLeft:
-                            "4px solid var(--nav-highlight, var(--vfsn-accent-1))",
-                        }}
-                      >
-                        {m.matchupTitle && (
-                          <span
-                            className="text-[10px] font-extrabold uppercase tracking-[0.18em]"
-                            style={{
-                              color:
-                                "var(--nav-highlight, var(--vfsn-accent-1))",
-                            }}
-                          >
-                            {m.matchupTitle}
-                          </span>
-                        )}
-
-                        <h3 className="text-lg sm:text-xl font-black tracking-tight m-0 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                          <span
-                            style={{
-                              color:
-                                "var(--nav-highlight, var(--vfsn-accent-1))",
-                            }}
-                          >
-                            {m.winningTeam}{" "}
-                            <span className="tabular-nums">
-                              ({formatMatchupScore(m.winningScore)})
-                            </span>
-                          </span>
-                          {winnerMgr && (
-                            <span className="text-xs font-bold uppercase tracking-wider opacity-65">
-                              {winnerMgr}
-                            </span>
-                          )}
-                          <span className="text-xs font-extrabold uppercase tracking-widest opacity-55">
-                            def.
-                          </span>
-                          <span
-                            style={{
-                              color: "var(--nav-text, var(--vfsn-text))",
-                            }}
-                            className="opacity-90"
-                          >
-                            {m.losingTeam}{" "}
-                            <span className="tabular-nums">
-                              ({formatMatchupScore(m.losingScore)})
-                            </span>
-                          </span>
-                          {loserMgr && (
-                            <span className="text-xs font-bold uppercase tracking-wider opacity-65">
-                              {loserMgr}
-                            </span>
-                          )}
-                        </h3>
-                      </div>
-
-                      {/* 3-Paragraph Matchup Narrative (Unboxed Editorial Flow with Inline Starter Citation Pills) */}
-                      <div className="flex flex-col gap-4 text-[15px] sm:text-base leading-relaxed font-normal opacity-95">
-                        {m.introParagraph && (
-                          <p className="m-0">{m.introParagraph}</p>
-                        )}
-                        {m.winnerParagraph && (
-                          <p className="m-0">
-                            {renderParagraphWithCitationPills(m.winnerParagraph)}
-                          </p>
-                        )}
-                        {m.loserParagraph && (
-                          <p className="m-0">
-                            {renderParagraphWithCitationPills(m.loserParagraph)}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
+            {stage.sectionOrder.map((sectionKey) => (
+              <div key={sectionKey}>
+                {renderDivisionSection(sectionKey)}
+                <hr className="border-[var(--vfsn-border)] my-8" />
               </div>
-            </div>
-
-            <hr className="border-[var(--vfsn-border)] my-8" />
-
-            {/* 2B. Weekly Props Subsection */}
-            <div
-              id={`${anchorPrefix}-weekly-props`}
-              className="scroll-mt-24 flex flex-col gap-6"
-            >
-              <div
-                className="not-prose w-full rounded-[12px] border border-[var(--vfsn-border)] px-5 py-4 shadow-[0_4px_20px_rgba(0,0,0,0.25)] flex flex-col gap-1 transition-colors duration-300"
-                style={{
-                  backgroundColor: "var(--nav-background, var(--vfsn-surface))",
-                  color: "var(--nav-text, var(--vfsn-text))",
-                  borderLeft:
-                    "4px solid var(--nav-highlight, var(--vfsn-accent-1))",
-                }}
-              >
-                <span
-                  className="text-[10px] font-extrabold uppercase tracking-[0.18em]"
-                  style={{
-                    color: "var(--nav-highlight, var(--vfsn-accent-1))",
-                  }}
-                >
-                  {divisionKey} • Trophy Case
-                </span>
-                <h3
-                  className="text-xl sm:text-2xl font-black uppercase tracking-tight m-0"
-                  style={{ color: "var(--nav-text, var(--vfsn-text))" }}
-                >
-                  Weekly Props
-                </h3>
-              </div>
-
-              <div className="flex flex-col gap-4 text-[15px] sm:text-base leading-relaxed font-normal opacity-95">
-                {propsParagraphs.map((p, idx) => (
-                  <p key={idx} className="m-0">
-                    {p}
-                  </p>
-                ))}
-              </div>
-
-              <WeeklyPropsGrid propsList={weeklyProps} />
-            </div>
-
-            <hr className="border-[var(--vfsn-border)] my-8" />
-
-            {/* 2C. Standings Subsection */}
-            <div
-              id={`${anchorPrefix}-standings`}
-              className="scroll-mt-24 flex flex-col gap-6"
-            >
-              <div
-                className="not-prose w-full rounded-[12px] border border-[var(--vfsn-border)] px-5 py-4 shadow-[0_4px_20px_rgba(0,0,0,0.25)] flex flex-col gap-1 transition-colors duration-300"
-                style={{
-                  backgroundColor: "var(--nav-background, var(--vfsn-surface))",
-                  color: "var(--nav-text, var(--vfsn-text))",
-                  borderLeft:
-                    "4px solid var(--nav-highlight, var(--vfsn-accent-1))",
-                }}
-              >
-                <span
-                  className="text-[10px] font-extrabold uppercase tracking-[0.18em]"
-                  style={{
-                    color: "var(--nav-highlight, var(--vfsn-accent-1))",
-                  }}
-                >
-                  {divisionKey} • Playoff Race
-                </span>
-                <h3
-                  className="text-xl sm:text-2xl font-black uppercase tracking-tight m-0"
-                  style={{ color: "var(--nav-text, var(--vfsn-text))" }}
-                >
-                  Standings
-                </h3>
-              </div>
-
-              <div className="flex flex-col gap-4 text-[15px] sm:text-base leading-relaxed font-normal opacity-95">
-                {standingsParagraphs.map((p, idx) => (
-                  <p key={idx} className="m-0">
-                    {p}
-                  </p>
-                ))}
-              </div>
-
-              <div className="not-prose w-full">
-                <StandingsTable
-                  rows={standingsRows}
-                  viewMode="H2H"
-                  teamMatchupsMap={teamMatchupsMap}
-                  seasonYear={seasonYear}
-                  week={week}
-                />
-              </div>
-            </div>
-
-            <hr className="border-[var(--vfsn-border)] my-8" />
-
-            {/* 2D. Power Rankings Subsection */}
-            <div
-              id={`${anchorPrefix}-power-rankings`}
-              className="scroll-mt-24 flex flex-col gap-6"
-            >
-              <div
-                className="not-prose w-full rounded-[12px] border border-[var(--vfsn-border)] px-5 py-4 shadow-[0_4px_20px_rgba(0,0,0,0.25)] flex flex-col gap-1 transition-colors duration-300"
-                style={{
-                  backgroundColor: "var(--nav-background, var(--vfsn-surface))",
-                  color: "var(--nav-text, var(--vfsn-text))",
-                  borderLeft:
-                    "4px solid var(--nav-highlight, var(--vfsn-accent-1))",
-                }}
-              >
-                <span
-                  className="text-[10px] font-extrabold uppercase tracking-[0.18em]"
-                  style={{
-                    color: "var(--nav-highlight, var(--vfsn-accent-1))",
-                  }}
-                >
-                  {divisionKey} • Z-Score Analytics
-                </span>
-                <h3
-                  className="text-xl sm:text-2xl font-black uppercase tracking-tight m-0"
-                  style={{ color: "var(--nav-text, var(--vfsn-text))" }}
-                >
-                  Power Rankings
-                </h3>
-              </div>
-
-              <div className="flex flex-col gap-4 text-[15px] sm:text-base leading-relaxed font-normal opacity-95">
-                {powerParagraphs.map((p, idx) => (
-                  <p key={idx} className="m-0">
-                    {p}
-                  </p>
-                ))}
-              </div>
-
-              <div className="not-prose w-full">
-                <PowerRankingsTable
-                  rows={powerRankingsRows}
-                  scope="div"
-                  time="std"
-                  seasonYear={seasonYear}
-                  week={week}
-                  division={divisionKey}
-                />
-              </div>
-            </div>
-
-            <hr className="border-[var(--vfsn-border)] my-8" />
+            ))}
           </section>
         );
       })}
@@ -542,7 +660,7 @@ export default function WeeklyRecapArticle({
             className="text-[10px] font-extrabold uppercase tracking-[0.18em]"
             style={{ color: "var(--nav-highlight, var(--vfsn-accent-1))" }}
           >
-            Sign-Off • Onward to Week {week + 1}
+            {stage.outroBadgeLabel}
           </span>
           <h2
             className="text-2xl sm:text-3xl font-black uppercase tracking-tight m-0"

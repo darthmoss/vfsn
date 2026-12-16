@@ -46,6 +46,8 @@ When writing commands, paths, or runtime notes for this repository:
 * **Neon / Network Access:** Explicitly note `BypassSandbox: true` whenever a script or command connects to external Neon PostgreSQL or external APIs.
 * **Idempotency & Safe Re-Runs:** Any skill that writes to Neon PostgreSQL or modifies files must specify safe re-run behavior (e.g., `ON CONFLICT` upserts, `--dry-run`, or pre-write validation) in `Context & Constraints`.
 * **No Trigger Collisions:** Verify the proposed `name` and `Use when` triggers do not collide with existing skills in `.agents/skills/` or specialist agents in `.agents/agents/`.
+* **Read-Before-Edit & Retry Cap:** Never guess unread line ranges in multi-hunk `edit_file` calls. If an `edit_file` hunk fails with `target content not found`, immediately call `read_file` on the target line range before retrying—never blindly resubmit the same payload.
+* **Respect Specialist Boundaries:** Keep `skill-architect` scoped to `.agents/skills/`, `.agents/agents/`, `.agents/plugins/`, and directly paired helper scripts. When a request includes a separate Next.js UI or SQL view pass, hand off or delegate that pass to `ui-architect` or `db-specialist`.
 
 ### 5. Strict `SKILL.md` Blueprint
 Every new `SKILL.md` you write **MUST** follow this exact structure and section order:

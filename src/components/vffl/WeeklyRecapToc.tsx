@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { WeeklyRecapMatchupJson } from "@/app/vffl/weekly-recaps/mockData";
+import {
+  getWeeklyRecapStage,
+  type WeeklyRecapMatchupJson,
+  type WeeklyRecapSectionKey,
+} from "@/app/vffl/weekly-recaps/mockData";
 
 export interface TocSubItem {
   id: string;
@@ -16,42 +20,63 @@ export interface TocGroupItem {
   children?: TocSubItem[];
 }
 
-export const WEEKLY_RECAP_TOC_SECTIONS: TocGroupItem[] = [
-  {
-    id: "recap-intro",
-    number: "01",
-    label: "Intro",
-  },
-  {
-    id: "red-division",
-    number: "02",
-    label: "Red Division",
-    anchorPrefix: "red",
-    children: [
-      { id: "red-box-scores", label: "Box Scores" },
-      { id: "red-weekly-props", label: "Weekly Props" },
-      { id: "red-standings", label: "Standings" },
-      { id: "red-power-rankings", label: "Power Rankings" },
-    ],
-  },
-  {
-    id: "black-division",
-    number: "03",
-    label: "Black Division",
-    anchorPrefix: "black",
-    children: [
-      { id: "black-box-scores", label: "Box Scores" },
-      { id: "black-weekly-props", label: "Weekly Props" },
-      { id: "black-standings", label: "Standings" },
-      { id: "black-power-rankings", label: "Power Rankings" },
-    ],
-  },
-  {
-    id: "recap-outro",
-    number: "04",
-    label: "Outro",
-  },
-];
+function buildDivisionTocChildren(
+  prefix: "red" | "black",
+  sectionOrder: WeeklyRecapSectionKey[]
+): TocSubItem[] {
+  return sectionOrder.map((key) => {
+    switch (key) {
+      case "matchups":
+        return { id: `${prefix}-box-scores`, label: "Box Scores" };
+      case "weeklyProps":
+        return { id: `${prefix}-weekly-props`, label: "Weekly Props" };
+      case "standings":
+        return { id: `${prefix}-standings`, label: "Standings" };
+      case "playoffPictureAndScenarios":
+        return {
+          id: `${prefix}-playoff-picture`,
+          label: "Playoff Picture & Scenarios",
+        };
+      case "playoffPicture":
+        return { id: `${prefix}-playoff-picture`, label: "Playoff Picture" };
+      case "powerRankings":
+        return { id: `${prefix}-power-rankings`, label: "Power Rankings" };
+    }
+  });
+}
+
+export function buildWeeklyRecapTocSections(
+  seasonYear: number,
+  week: number
+): TocGroupItem[] {
+  const stage = getWeeklyRecapStage(seasonYear, week);
+  return [
+    {
+      id: "recap-intro",
+      number: "01",
+      label: "Intro",
+    },
+    {
+      id: "red-division",
+      number: "02",
+      label: "Red Division",
+      anchorPrefix: "red",
+      children: buildDivisionTocChildren("red", stage.sectionOrder),
+    },
+    {
+      id: "black-division",
+      number: "03",
+      label: "Black Division",
+      anchorPrefix: "black",
+      children: buildDivisionTocChildren("black", stage.sectionOrder),
+    },
+    {
+      id: "recap-outro",
+      number: "04",
+      label: "Outro",
+    },
+  ];
+}
 
 interface WeeklyRecapTocProps {
   seasonYear: number;
@@ -81,34 +106,35 @@ export default function WeeklyRecapToc({
     }));
   };
 
+  const tocSections = useMemo(
+    () => buildWeeklyRecapTocSections(seasonYear, week),
+    [seasonYear, week]
+  );
+
   const allObservedIds = useMemo(() => {
     const ids: string[] = [];
-    for (const section of WEEKLY_RECAP_TOC_SECTIONS) {
+    for (const section of tocSections) {
       ids.push(section.id);
-      if (section.anchorPrefix === "red") {
-        ids.push("red-box-scores");
-        redMatchups.forEach((m, idx) => {
-          ids.push(`red-matchup-${m.matchupRank ?? idx + 1}`);
-        });
-        ids.push(
-          "red-weekly-props",
-          "red-standings",
-          "red-power-rankings"
-        );
-      } else if (section.anchorPrefix === "black") {
-        ids.push("black-box-scores");
-        blackMatchups.forEach((m, idx) => {
-          ids.push(`black-matchup-${m.matchupRank ?? idx + 1}`);
-        });
-        ids.push(
-          "black-weekly-props",
-          "black-standings",
-          "black-power-rankings"
-        );
+      const matchupsForDiv =
+        section.anchorPrefix === "red"
+          ? redMatchups
+          : section.anchorPrefix === "black"
+            ? blackMatchups
+            : [];
+      for (const child of section.children ?? []) {
+        ids.push(child.id);
+        if (
+          section.anchorPrefix &&
+          child.id === `${section.anchorPrefix}-box-scores`
+        ) {
+          matchupsForDiv.forEach((m, idx) => {
+            ids.push(`${section.anchorPrefix}-matchup-${m.matchupRank ?? idx + 1}`);
+          });
+        }
       }
     }
     return ids;
-  }, [redMatchups, blackMatchups]);
+  }, [tocSections, redMatchups, blackMatchups]);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -177,7 +203,7 @@ export default function WeeklyRecapToc({
 
       {/* Section Links */}
       <ol className="flex flex-col gap-3">
-        {WEEKLY_RECAP_TOC_SECTIONS.map((section) => {
+        {tocSections.map((section) => {
           const prefix = section.anchorPrefix;
           const divisionMatchups =
             prefix === "red"

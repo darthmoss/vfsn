@@ -139,6 +139,11 @@ interface BuildPlayoffBracketInput {
   /** Last fully completed week for the season (later weeks are live/upcoming). */
   completedWeek: number;
   seedWeek: number;
+  /**
+   * When true (used by historical Weekly Recaps), never treat `completedWeek + 1`
+   * as "live" with visible scores — future weeks remain "upcoming" with null scores.
+   */
+  hideLiveFutureScores?: boolean;
 }
 
 const EMPTY_SIDE: BracketSide = {
@@ -175,6 +180,7 @@ export function buildPlayoffBracket({
   matchups,
   completedWeek,
   seedWeek,
+  hideLiveFutureScores = false,
 }: BuildPlayoffBracketInput): PlayoffBracketData {
   const playoffStartWeek = getPlayoffStartWeek(seasonYear);
   const lastRegWeek = playoffStartWeek - 1;
@@ -214,7 +220,7 @@ export function buildPlayoffBracket({
   // --- Row helpers ---
   const rowStatus = (row: PlayoffMatchupRecord): GameStatus => {
     if (row.week <= completedWeek) return "final";
-    if (row.week === completedWeek + 1) return "live";
+    if (!hideLiveFutureScores && row.week === completedWeek + 1) return "live";
     return "upcoming";
   };
 

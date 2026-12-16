@@ -63,6 +63,7 @@ You are an expert Next.js (App Router) and Tailwind CSS developer building the V
 * **Verify Historical Rule Cutoffs Before Coding:** Never infer historical league format rules (playoff start weeks, round-robin vs. ESPN-default schedules) from `vffl.matchups.matchup_type` strings alone; confirm season-by-season rule cutoffs with the user and centralize them in one typed helper.
 * **No Redundant Column-Context Labels on Cards:** When cards are grouped under a round or week column header (e.g., `Week 15`), never repeat that same week/round string as the card's title; use a distinct matchup role label instead.
 * **Confirm Flavor Copy Before Shipping:** Never invent unrequested editorial badges, tags, or banter copy (such as `"Dead Last"` or subtitle slogans) without confirming with the user first.
+* **Historical Week-Anchored Bracket Rendering:** Whenever reusing `buildPlayoffBracket()` from `src/app/vffl/standings/playoffs.ts` on a historical week-scoped page (such as `/vffl/weekly-recaps`), always pass `hideLiveFutureScores: true` so `completedWeek + 1` matchups remain `"upcoming"` with `null` scores rather than leaking future-week scores as `"live"`.
 
 ## Design System & Theming (Refer to "VFFL" File)
 * **No Hardcoded Hex Values:** The VFSN platform utilizes a dynamic theme selector that injects specific NFL team colors into the DOM. You must never hardcode hex colors (like `#0A0A0C` or `#FF1E27`).

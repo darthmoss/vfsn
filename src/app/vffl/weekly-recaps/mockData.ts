@@ -1,4 +1,6 @@
 import type { InferSelectModel } from "@/app/vffl/current-week/mockData";
+import type { PlayoffBracketData } from "@/app/vffl/standings/playoffs";
+import type { PlayoffScenarioSummary } from "@/app/vffl/standings/playoffScenarios";
 import {
   vfflPodcasts,
   vfflVwDivPowerRankings,
@@ -26,6 +28,109 @@ export type DivPowerRankingsRow = InferSelectModel<
   typeof vfflVwDivPowerRankings
 >;
 
+export type WeeklyRecapSectionKey =
+  | "matchups"
+  | "weeklyProps"
+  | "standings"
+  | "playoffPictureAndScenarios"
+  | "playoffPicture"
+  | "powerRankings";
+
+export interface WeeklyRecapStageInfo {
+  seasonPhase: "regular_season" | "playoff_push" | "playoffs";
+  stageLabel: string;
+  regularSeasonEndWeek: number;
+  playoffStartWeek: number;
+  playoffEndWeek: number;
+  isPlayoffPush: boolean;
+  isRegularSeasonFinale: boolean;
+  isPlayoffWeek: boolean;
+  playoffRound: 1 | 2 | 3 | null;
+  isChampionshipWeek: boolean;
+  sectionOrder: WeeklyRecapSectionKey[];
+  outroBadgeLabel: string;
+}
+
+export function getWeeklyRecapStage(
+  seasonYear: number,
+  week: number
+): WeeklyRecapStageInfo {
+  const regularSeasonEndWeek = seasonYear <= 2025 ? 14 : 13;
+  const playoffStartWeek = regularSeasonEndWeek + 1;
+  const playoffEndWeek = playoffStartWeek + 2;
+  const playoffPushStartWeek = regularSeasonEndWeek - 1;
+
+  const isPlayoffWeek = week >= playoffStartWeek && week <= playoffEndWeek;
+  const isPlayoffPush =
+    week >= playoffPushStartWeek && week <= regularSeasonEndWeek;
+  const isRegularSeasonFinale = week === regularSeasonEndWeek;
+  const playoffRound = isPlayoffWeek
+    ? ((week - playoffStartWeek + 1) as 1 | 2 | 3)
+    : null;
+  const isChampionshipWeek = week === playoffEndWeek;
+
+  const seasonPhase = isPlayoffWeek
+    ? "playoffs"
+    : isPlayoffPush
+      ? "playoff_push"
+      : "regular_season";
+
+  const sectionOrder: WeeklyRecapSectionKey[] = isPlayoffWeek
+    ? ["matchups", "weeklyProps", "playoffPicture", "powerRankings", "standings"]
+    : isPlayoffPush
+      ? [
+          "matchups",
+          "weeklyProps",
+          "standings",
+          "playoffPictureAndScenarios",
+          "powerRankings",
+        ]
+      : ["matchups", "weeklyProps", "standings", "powerRankings"];
+
+  let stageLabel = "Regular Season";
+  if (week === 1) {
+    stageLabel = "Season Opener";
+  } else if (week === 7) {
+    stageLabel = "Midseason";
+  } else if (isRegularSeasonFinale) {
+    stageLabel = "Regular Season Finale";
+  } else if (isPlayoffPush) {
+    stageLabel = "Playoff Push";
+  } else if (playoffRound === 1) {
+    stageLabel = "Playoffs • Wild Card";
+  } else if (playoffRound === 2) {
+    stageLabel = "Playoffs • Semifinals";
+  } else if (playoffRound === 3) {
+    stageLabel = "Championship Week";
+  }
+
+  let outroBadgeLabel = `Sign-Off • Onward to Week ${week + 1}`;
+  if (isChampionshipWeek) {
+    outroBadgeLabel = "Season Finale • Champions Crowned";
+  } else if (isRegularSeasonFinale) {
+    outroBadgeLabel = "Sign-Off • Onward to the Playoffs";
+  } else if (playoffRound === 1) {
+    outroBadgeLabel = "Sign-Off • Onward to Semifinals";
+  } else if (playoffRound === 2) {
+    outroBadgeLabel = "Sign-Off • Onward to Championship Week";
+  }
+
+  return {
+    seasonPhase,
+    stageLabel,
+    regularSeasonEndWeek,
+    playoffStartWeek,
+    playoffEndWeek,
+    isPlayoffPush,
+    isRegularSeasonFinale,
+    isPlayoffWeek,
+    playoffRound,
+    isChampionshipWeek,
+    sectionOrder,
+    outroBadgeLabel,
+  };
+}
+
 export interface DivisionRecapBundle {
   divisionKey: "Red Division" | "Black Division";
   anchorPrefix: "red" | "black";
@@ -34,6 +139,8 @@ export interface DivisionRecapBundle {
   standingsRows: StandingsRow[];
   teamMatchupsMap: Record<string, MatchupRow[]>;
   powerRankingsRows: DivPowerRankingsRow[];
+  playoffBracket?: PlayoffBracketData | null;
+  playoffScenarios?: PlayoffScenarioSummary | null;
 }
 
 export const CANONICAL_PROPS_ORDER = [

@@ -12,6 +12,7 @@ You are an expert Python data engineer managing the analytics engine for the Vic
 * **Workspace:** Confine all work to the `scripts/` directory and assume the presence of an active virtual environment (`.venv`)[cite: 6].
 * **Dependencies:** Rely exclusively on the established packages: `espn-api`, `psycopg2-binary`, `python-dotenv`, and `requests`[cite: 6, 16].
 * **Configuration:** Always load credentials (like `DATABASE_URL`, `ESPN_SWID`, and `ESPN_S2`) from the root `../.env.local` file using `python-dotenv`[cite: 7].
+* **Neon Network & PowerShell 5.1 Execution:** Always pass `BypassSandbox: true` on the first attempt when invoking any Python script or verification command that connects to Neon PostgreSQL or external APIs (`espn-api`, Gemini). For ad-hoc `.\.venv\Scripts\python.exe -c` checks in Windows PowerShell 5.1, avoid nested escaped SQL/f-string quotes—select full `jsonb` columns and inspect keys in Python, or run a temporary `.py` script.
 
 ## Script Architecture & Automation
 * **Runtime Parameters (RTP):** Scripts must dynamically accept execution targets (e.g., `year` and `week`) via `sys.argv` to support automated pipeline execution (e.g., `python vffl_power_rankings_extractor.py 2026 2`)[cite: 7, 12].

@@ -5,6 +5,7 @@ import type { PodcastRow } from "@/app/vffl/weekly-recaps/mockData";
 
 interface WeeklyRecapPodcastPlayerProps {
   podcast: PodcastRow | null;
+  episodeTitle?: string | null;
   seasonYear: number;
   week: number;
 }
@@ -29,6 +30,7 @@ export function formatMmSs(totalSeconds: number | null | undefined): string {
 
 export default function WeeklyRecapPodcastPlayer({
   podcast,
+  episodeTitle,
 }: WeeklyRecapPodcastPlayerProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -120,6 +122,8 @@ export default function WeeklyRecapPodcastPlayer({
     }
   };
 
+  const displayTitle = episodeTitle?.trim() || podcast.title;
+
   return (
     <div
       className="w-full lg:w-auto lg:min-w-[540px] lg:max-w-[760px] flex-1 rounded-[12px] border border-[var(--vfsn-border)] px-4 py-3 shadow-[0_4px_20px_rgba(0,0,0,0.25)] transition-colors duration-300 flex flex-col gap-2.5"
@@ -128,7 +132,7 @@ export default function WeeklyRecapPodcastPlayer({
         color: "var(--nav-text, var(--vfsn-text))",
       }}
       role="region"
-      aria-label={`Weekly Recap Podcast: ${podcast.title}`}
+      aria-label={`Weekly Recap Podcast: ${displayTitle}`}
     >
       {/* Hidden HTML5 Audio Element - preload="none" ensures audio does not start or auto-stream until Play is clicked */}
       <audio
@@ -178,9 +182,9 @@ export default function WeeklyRecapPodcastPlayer({
           <h2
             className="text-sm sm:text-[15px] font-black tracking-tight truncate m-0"
             style={{ color: "var(--nav-text, var(--vfsn-text))" }}
-            title={podcast.title}
+            title={displayTitle}
           >
-            {podcast.title}
+            {displayTitle}
           </h2>
         </div>
 

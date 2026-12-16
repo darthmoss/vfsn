@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lte } from "drizzle-orm";
 import { db } from "@/db";
 import {
   vfflLeagues,
@@ -16,6 +16,17 @@ import WeeklyRecapArticle from "@/components/vffl/WeeklyRecapArticle";
 import WeeklyRecapPodcastPlayer from "@/components/vffl/WeeklyRecapPodcastPlayer";
 import WeeklyRecapToc from "@/components/vffl/WeeklyRecapToc";
 import {
+  PLAYOFF_MATCHUP_TYPES,
+  ROUND_ROBIN_MATCHUP_TYPES,
+  buildPlayoffBracket,
+  type PlayoffBracketData,
+  type PlayoffMatchupRecord,
+} from "@/app/vffl/standings/playoffs";
+import {
+  buildPlayoffScenarios,
+  type PlayoffScenarioSummary,
+} from "@/app/vffl/standings/playoffScenarios";
+import {
   MOCK_BLACK_POWER_RANKINGS,
   MOCK_BLACK_STANDINGS,
   MOCK_BLACK_WEEKLY_PROPS,
@@ -23,6 +34,7 @@ import {
   MOCK_RED_STANDINGS,
   MOCK_RED_WEEKLY_PROPS,
   MOCK_WEEKLY_RECAP_ROW,
+  getWeeklyRecapStage,
   type DivPowerRankingsRow,
   type DivisionRecapBundle,
   type MatchupRow,
@@ -202,82 +214,144 @@ export default async function WeeklyRecapsPage({
   const { seasonYear, week, seasonOptions, weekOptions } =
     await resolveSeasonAndWeekContext(parsedSeason, parsedWeek);
 
-  const [recapRows, podcastRows, propsRows, standingsRows, matchupsRows, powerRows] =
-    await Promise.all([
-      db
-        .select()
-        .from(vfflWeeklyRecaps)
-        .where(
-          and(
-            eq(vfflWeeklyRecaps.seasonYear, seasonYear),
-            eq(vfflWeeklyRecaps.week, week)
+  const stage = getWeeklyRecapStage(seasonYear, week);
+  const shouldLoadPlayoffData = stage.isPlayoffPush || stage.isPlayoffWeek;
+  const seedWeekTarget = Math.max(
+    1,
+    Math.min(stage.regularSeasonEndWeek, week)
+  );
+  const shouldLoadRemainingRegMatchups =
+    stage.isPlayoffPush && stage.regularSeasonEndWeek - week >= 1;
+
+  const [
+    recapRows,
+    podcastRows,
+    propsRows,
+    standingsRows,
+    matchupsRows,
+    powerRows,
+    seedStandingsRows,
+    postseasonMatchupsRows,
+    remainingRegMatchupsRows,
+  ] = await Promise.all([
+    db
+      .select()
+      .from(vfflWeeklyRecaps)
+      .where(
+        and(
+          eq(vfflWeeklyRecaps.seasonYear, seasonYear),
+          eq(vfflWeeklyRecaps.week, week)
+        )
+      )
+      .limit(1)
+      .catch((): WeeklyRecapRow[] => []),
+    db
+      .select()
+      .from(vfflPodcasts)
+      .where(
+        and(
+          eq(vfflPodcasts.seasonYear, seasonYear),
+          eq(vfflPodcasts.week, week),
+          eq(vfflPodcasts.episodeType, "weekly")
+        )
+      )
+      .orderBy(desc(vfflPodcasts.publishedAt), desc(vfflPodcasts.id))
+      .limit(1)
+      .catch((): PodcastRow[] => []),
+    db
+      .select()
+      .from(vfflVwWeeklyProps)
+      .where(
+        and(
+          eq(vfflVwWeeklyProps.seasonYear, seasonYear),
+          eq(vfflVwWeeklyProps.week, week)
+        )
+      )
+      .catch((): WeeklyPropsRow[] => []),
+    db
+      .select()
+      .from(vfflVwStandings)
+      .where(
+        and(
+          eq(vfflVwStandings.seasonYear, seasonYear),
+          eq(vfflVwStandings.week, week)
+        )
+      )
+      .orderBy(
+        asc(vfflVwStandings.standing),
+        desc(vfflVwStandings.pointsFor)
+      )
+      .catch((): StandingsRow[] => []),
+    db
+      .select()
+      .from(vfflVwMatchups)
+      .where(
+        and(
+          eq(vfflVwMatchups.seasonYear, seasonYear),
+          lte(vfflVwMatchups.week, week)
+        )
+      )
+      .orderBy(asc(vfflVwMatchups.week), asc(vfflVwMatchups.matchupId))
+      .catch((): MatchupRow[] => []),
+    db
+      .select()
+      .from(vfflVwDivPowerRankings)
+      .where(
+        and(
+          eq(vfflVwDivPowerRankings.seasonYear, seasonYear),
+          eq(vfflVwDivPowerRankings.week, week)
+        )
+      )
+      .orderBy(
+        asc(vfflVwDivPowerRankings.stdPowerRank),
+        desc(vfflVwDivPowerRankings.stdPowerScore)
+      )
+      .catch((): DivPowerRankingsRow[] => []),
+    shouldLoadPlayoffData
+      ? db
+          .select()
+          .from(vfflVwStandings)
+          .where(
+            and(
+              eq(vfflVwStandings.seasonYear, seasonYear),
+              lte(vfflVwStandings.week, seedWeekTarget)
+            )
           )
-        )
-        .limit(1)
-        .catch((): WeeklyRecapRow[] => []),
-      db
-        .select()
-        .from(vfflPodcasts)
-        .where(
-          and(
-            eq(vfflPodcasts.seasonYear, seasonYear),
-            eq(vfflPodcasts.week, week),
-            eq(vfflPodcasts.episodeType, "weekly")
+          .orderBy(desc(vfflVwStandings.week), asc(vfflVwStandings.standing))
+          .catch((): StandingsRow[] => [])
+      : Promise.resolve([] as StandingsRow[]),
+    shouldLoadPlayoffData
+      ? db
+          .select()
+          .from(vfflMatchups)
+          .where(
+            and(
+              eq(vfflMatchups.seasonYear, seasonYear),
+              inArray(vfflMatchups.matchupType, [
+                ...PLAYOFF_MATCHUP_TYPES,
+                ...ROUND_ROBIN_MATCHUP_TYPES,
+              ])
+            )
           )
-        )
-        .orderBy(desc(vfflPodcasts.publishedAt), desc(vfflPodcasts.id))
-        .limit(1)
-        .catch((): PodcastRow[] => []),
-      db
-        .select()
-        .from(vfflVwWeeklyProps)
-        .where(
-          and(
-            eq(vfflVwWeeklyProps.seasonYear, seasonYear),
-            eq(vfflVwWeeklyProps.week, week)
+          .orderBy(asc(vfflMatchups.week), asc(vfflMatchups.id))
+          .catch((): PlayoffMatchupRecord[] => [])
+      : Promise.resolve([] as PlayoffMatchupRecord[]),
+    shouldLoadRemainingRegMatchups
+      ? db
+          .select()
+          .from(vfflMatchups)
+          .where(
+            and(
+              eq(vfflMatchups.seasonYear, seasonYear),
+              eq(vfflMatchups.matchupType, "Regular Season"),
+              gt(vfflMatchups.week, week),
+              lte(vfflMatchups.week, stage.regularSeasonEndWeek)
+            )
           )
-        )
-        .catch((): WeeklyPropsRow[] => []),
-      db
-        .select()
-        .from(vfflVwStandings)
-        .where(
-          and(
-            eq(vfflVwStandings.seasonYear, seasonYear),
-            eq(vfflVwStandings.week, week)
-          )
-        )
-        .orderBy(
-          asc(vfflVwStandings.standing),
-          desc(vfflVwStandings.pointsFor)
-        )
-        .catch((): StandingsRow[] => []),
-      db
-        .select()
-        .from(vfflVwMatchups)
-        .where(
-          and(
-            eq(vfflVwMatchups.seasonYear, seasonYear),
-            lte(vfflVwMatchups.week, week)
-          )
-        )
-        .orderBy(asc(vfflVwMatchups.week), asc(vfflVwMatchups.matchupId))
-        .catch((): MatchupRow[] => []),
-      db
-        .select()
-        .from(vfflVwDivPowerRankings)
-        .where(
-          and(
-            eq(vfflVwDivPowerRankings.seasonYear, seasonYear),
-            eq(vfflVwDivPowerRankings.week, week)
-          )
-        )
-        .orderBy(
-          asc(vfflVwDivPowerRankings.stdPowerRank),
-          desc(vfflVwDivPowerRankings.stdPowerScore)
-        )
-        .catch((): DivPowerRankingsRow[] => []),
-    ]);
+          .orderBy(asc(vfflMatchups.week), asc(vfflMatchups.id))
+          .catch((): PlayoffMatchupRecord[] => [])
+      : Promise.resolve([] as PlayoffMatchupRecord[]),
+  ]);
 
   const useMockFallback =
     recapRows.length === 0 &&
@@ -333,6 +407,67 @@ export default async function WeeklyRecapsPage({
         ? MOCK_BLACK_POWER_RANKINGS
         : [];
 
+  const buildDivisionPlayoffBundle = (
+    divStandings: StandingsRow[],
+    leaguePredicate: (name: string | null | undefined) => boolean
+  ): {
+    playoffBracket: PlayoffBracketData | null;
+    playoffScenarios: PlayoffScenarioSummary | null;
+  } => {
+    if (!shouldLoadPlayoffData) {
+      return { playoffBracket: null, playoffScenarios: null };
+    }
+    const divSeedCandidates = seedStandingsRows.filter((r) =>
+      leaguePredicate(r.leagueName)
+    );
+    const actualSeedWeek = divSeedCandidates[0]?.week ?? seedWeekTarget;
+    const divSeedRows = divSeedCandidates.filter(
+      (r) => r.week === actualSeedWeek
+    );
+    const divLeagueId =
+      divSeedRows[0]?.leagueId ?? divStandings[0]?.leagueId ?? null;
+
+    const divPostseasonMatchups =
+      divLeagueId !== null
+        ? postseasonMatchupsRows.filter((m) => m.leagueId === divLeagueId)
+        : [];
+
+    const playoffBracket =
+      divSeedRows.length > 0
+        ? buildPlayoffBracket({
+            seasonYear,
+            seedRows: divSeedRows,
+            matchups: divPostseasonMatchups,
+            completedWeek: week,
+            seedWeek: actualSeedWeek,
+            hideLiveFutureScores: true,
+          })
+        : null;
+
+    let playoffScenarios: PlayoffScenarioSummary | null = null;
+    if (shouldLoadRemainingRegMatchups && divLeagueId !== null) {
+      const divRemaining = remainingRegMatchupsRows.filter(
+        (m) => m.leagueId === divLeagueId
+      );
+      if (divRemaining.length > 0 && divStandings.length > 0) {
+        playoffScenarios = buildPlayoffScenarios({
+          seasonYear,
+          completedWeek: week,
+          standingsRows: divStandings,
+          remainingMatchups: divRemaining,
+        });
+      }
+    }
+
+    return { playoffBracket, playoffScenarios };
+  };
+
+  const redPlayoff = buildDivisionPlayoffBundle(redStandings, isRedLeague);
+  const blackPlayoff = buildDivisionPlayoffBundle(
+    blackStandings,
+    isBlackLeague
+  );
+
   const divisions: DivisionRecapBundle[] = activeRecapRow
     ? [
         {
@@ -343,6 +478,8 @@ export default async function WeeklyRecapsPage({
           standingsRows: redStandings,
           teamMatchupsMap: buildTeamMatchupsMap(redStandings, redMatchups),
           powerRankingsRows: redPowerRankings,
+          playoffBracket: redPlayoff.playoffBracket,
+          playoffScenarios: redPlayoff.playoffScenarios,
         },
         {
           divisionKey: "Black Division",
@@ -352,6 +489,8 @@ export default async function WeeklyRecapsPage({
           standingsRows: blackStandings,
           teamMatchupsMap: buildTeamMatchupsMap(blackStandings, blackMatchups),
           powerRankingsRows: blackPowerRankings,
+          playoffBracket: blackPlayoff.playoffBracket,
+          playoffScenarios: blackPlayoff.playoffScenarios,
         },
       ]
     : [];
@@ -373,6 +512,7 @@ export default async function WeeklyRecapsPage({
         <WeeklyRecapPodcastPlayer
           key={`podcast-${seasonYear}-${week}`}
           podcast={activePodcastRow}
+          episodeTitle={activeRecapRow?.recapJson.episodeTitle}
           seasonYear={seasonYear}
           week={week}
         />

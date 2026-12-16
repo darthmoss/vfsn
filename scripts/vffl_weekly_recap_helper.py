@@ -21,6 +21,644 @@ STARTER_SLOT_ORDER = {
     "D/ST": 6,
     "K": 7,
 }
+ROUND_ROBIN_START_SEASON = 2026
+ROUND_ROBIN_MATCHUP_TYPES = {
+    "1st Round Robin",
+    "2nd Round Robin",
+    "3rd Round Robin",
+}
+
+
+def get_season_context(year, week):
+    """Compute canonical VFFL season stage, tone cue, playoff round, and section order."""
+    reg_end = 14 if year <= 2025 else 13
+    playoff_start = reg_end + 1
+    playoff_end = playoff_start + 2
+    playoff_push_start = reg_end - 1
+    has_round_robin = year >= ROUND_ROBIN_START_SEASON
+
+    is_playoff_week = playoff_start <= week <= playoff_end
+    is_playoff_push = playoff_push_start <= week <= reg_end
+    is_regular_season_finale = week == reg_end
+    playoff_round = (week - playoff_start + 1) if is_playoff_week else None
+    is_championship_week = week == playoff_end
+
+    if is_playoff_week:
+        season_phase = "playoffs"
+        section_order = [
+            "matchups",
+            "weeklyProps",
+            "playoffPicture",
+            "powerRankings",
+            "standings",
+        ]
+    elif is_playoff_push:
+        season_phase = "playoff_push"
+        section_order = [
+            "matchups",
+            "weeklyProps",
+            "standings",
+            "playoffPictureAndScenarios",
+            "powerRankings",
+        ]
+    else:
+        season_phase = "regular_season"
+        section_order = [
+            "matchups",
+            "weeklyProps",
+            "standings",
+            "powerRankings",
+        ]
+
+    rr_note = (
+        "1st/2nd/3rd Round Robin for seeds 7-10"
+        if has_round_robin
+        else "standard non-playoff matchups for seeds 7-10 (no Round Robin in 2023-2025)"
+    )
+
+    if week == 1:
+        stage_label = "Season Opener"
+        tone_cue = (
+            "Fresh-slate Season Opener energy: celebrate opening-week statements, "
+            "deliver draft-day receipts, lean into playful Week 1 overreactions, and set the season's storylines."
+        )
+    elif week == 7:
+        stage_label = "Midseason"
+        tone_cue = (
+            "Midseason checkpoint (Week 7): separate true contenders from pretenders, "
+            "highlight surprising risers and frauds, and dial up trade/waiver-wire urgency."
+        )
+    elif is_regular_season_finale:
+        stage_label = "Regular Season Finale"
+        tone_cue = (
+            f"Regular Season Finale (Week {week}): curtain-call drama! Frame every matchup as the final "
+            "regular-season verdict that officially locks the playoff bracket, bye weeks (Seeds 1-2), "
+            "Wild Card seeds (3-6), and tiebreaker heartbreaks."
+        )
+    elif is_playoff_push:
+        stage_label = "Playoff Push"
+        tone_cue = (
+            f"Playoff Push (Week {week} of {reg_end}): high-stakes scoreboard watching, bye-week battles, "
+            "and bubble desperation with the regular season nearly over. Spotlight exact clinching paths and PF tiebreakers."
+        )
+    elif playoff_round == 1:
+        stage_label = "Playoffs — Round 1 (Wild Card)"
+        tone_cue = (
+            f"Postseason kickoff (Playoff Week 1 / Week {week}): win-or-go-home Wild Card drama for Seeds 3-6, "
+            "Bye-week exhibition watch for Seeds 1-2, and "
+            + ("1st Round Robin chaos for Seeds 7-10." if has_round_robin else "non-playoff matchups for Seeds 7-10.")
+        )
+    elif playoff_round == 2:
+        stage_label = "Playoffs — Round 2 (Semifinals)"
+        tone_cue = (
+            f"Semifinals Sunday (Playoff Week 2 / Week {week}): championship-ticket stakes for the four surviving Seeds 1-6, "
+            "Consolation pride for eliminated Seeds 1-6, and "
+            + ("2nd Round Robin battles for Seeds 7-10." if has_round_robin else "non-playoff matchups for Seeds 7-10.")
+        )
+    elif playoff_round == 3:
+        stage_label = "Playoffs — Round 3 (Championship Week)"
+        tone_cue = (
+            f"Championship Week (Playoff Week 3 / Week {week}): ultimate trophy immortality in the Championship (1st vs 2nd), "
+            "cash on the line in the Money Game (3rd vs 4th), Consolation finish (5th vs 6th), and "
+            + ("3rd Round Robin finale for Seeds 7-10. " if has_round_robin else "final non-playoff matchups for Seeds 7-10. ")
+            + "Make the outro a celebratory season-ending sign-off crowning both division champions with an offseason/next-year tease."
+        )
+    else:
+        stage_label = "Regular Season"
+        tone_cue = (
+            f"Regular Season (Week {week} of {reg_end}): classic weekly ESPN SportsCenter breakdown "
+            "highlighting matchups, roster management, standings movement, and power-ranking trends."
+        )
+
+    return {
+        "seasonYear": year,
+        "week": week,
+        "seasonPhase": season_phase,
+        "stageLabel": stage_label,
+        "toneCue": tone_cue,
+        "regularSeasonWeeks": f"1-{reg_end}",
+        "regularSeasonEndWeek": reg_end,
+        "playoffWeeks": f"{playoff_start}-{playoff_end}",
+        "playoffStartWeek": playoff_start,
+        "playoffEndWeek": playoff_end,
+        "playoffPushWeeks": f"{playoff_push_start}-{reg_end}",
+        "isPlayoffPush": is_playoff_push,
+        "isRegularSeasonFinale": is_regular_season_finale,
+        "isPlayoffWeek": is_playoff_week,
+        "playoffRound": playoff_round,
+        "isChampionshipWeek": is_championship_week,
+        "hasRoundRobin": has_round_robin,
+        "nonPlayoffFormatNote": rr_note,
+        "sectionOrder": section_order,
+        "requiresPlayoffPictureCommentary": is_playoff_push or is_playoff_week,
+        "requiresPlayoffScenarioCommentary": is_playoff_push,
+    }
+
+
+def build_playoff_picture(cur, year, week, league_id, league_name, season_ctx):
+    """Build exact bracket, seed, playoff matchup, and Round Robin (2026+) context with zero guessing."""
+    reg_end = season_ctx["regularSeasonEndWeek"]
+    playoff_start = season_ctx["playoffStartWeek"]
+    playoff_end = season_ctx["playoffEndWeek"]
+    has_rr = season_ctx["hasRoundRobin"]
+    seed_week = min(week, reg_end)
+    is_projected = week < reg_end
+
+    cur.execute(
+        """
+        SELECT
+            standing,
+            manager_id,
+            team_name,
+            manager_name,
+            wins,
+            losses,
+            ties,
+            points_for,
+            points_against
+        FROM vffl.vw_standings
+        WHERE season_year = %s AND league_id = %s AND week = %s
+        ORDER BY standing ASC;
+        """,
+        (year, league_id, seed_week),
+    )
+    seed_rows = cur.fetchall()
+    seed_by_mgr = {}
+    seeds = []
+    for r in seed_rows:
+        s_num = int(r["standing"])
+        if s_num <= 2:
+            tier = "Bye (Seeds 1-2)"
+        elif s_num <= 6:
+            tier = "Wild Card (Seeds 3-6)"
+        else:
+            tier = "Round Robin (Seeds 7-10)" if has_rr else "Non-Playoff (Seeds 7-10)"
+        entry = {
+            "seed": s_num,
+            "managerId": r["manager_id"],
+            "teamName": r["team_name"],
+            "managerName": r["manager_name"],
+            "record": f"{r['wins']}-{r['losses']}-{r['ties']}" if r.get("ties") else f"{r['wins']}-{r['losses']}",
+            "pointsFor": round(float(r.get("points_for") or 0.0), 2),
+            "tier": tier,
+        }
+        seeds.append(entry)
+        seed_by_mgr[r["manager_id"]] = entry
+
+    by_seed = {s["seed"]: s for s in seeds}
+    projected_round1 = []
+    if all(k in by_seed for k in (1, 2, 3, 4, 5, 6)):
+        projected_round1 = [
+            {
+                "matchupType": "Bye Week",
+                "label": "Seeds 1-2 Bye Week Exhibition",
+                "topSeed": by_seed[1],
+                "bottomSeed": by_seed[2],
+            },
+            {
+                "matchupType": "Wild Card",
+                "label": "Wild Card Game A (Seed 3 vs Seed 6)",
+                "topSeed": by_seed[3],
+                "bottomSeed": by_seed[6],
+            },
+            {
+                "matchupType": "Wild Card",
+                "label": "Wild Card Game B (Seed 4 vs Seed 5)",
+                "topSeed": by_seed[4],
+                "bottomSeed": by_seed[5],
+            },
+        ]
+
+    # Fetch actual playoff-week matchups from Neon
+    cur.execute(
+        """
+        SELECT
+            vm.matchup_id,
+            vm.week,
+            vm.matchup_type,
+            vm.home_team,
+            vm.home_mgr,
+            vm.home_score,
+            vm.away_team,
+            vm.away_mgr,
+            vm.away_score,
+            m.home_manager_id,
+            m.away_manager_id
+        FROM vffl.vw_matchups vm
+        JOIN vffl.matchups m ON vm.matchup_id = m.id
+        WHERE vm.season_year = %s
+          AND m.league_id = %s
+          AND vm.week >= %s
+          AND vm.week <= %s
+        ORDER BY vm.week ASC, vm.matchup_id ASC;
+        """,
+        (year, league_id, playoff_start, playoff_end),
+    )
+    po_matchups = cur.fetchall()
+
+    rounds = {"week1": [], "week2": [], "week3": []}
+    rr_stats = {}
+    if has_rr:
+        for s in seeds:
+            if s["seed"] >= 7:
+                rr_stats[s["managerId"]] = {
+                    "seed": s["seed"],
+                    "managerId": s["managerId"],
+                    "teamName": s["teamName"],
+                    "managerName": s["managerName"],
+                    "wins": 0,
+                    "losses": 0,
+                    "ties": 0,
+                    "pointsFor": 0.0,
+                    "pointsAgainst": 0.0,
+                }
+
+    rr_games = []
+    non_playoff_games = []
+
+    for pm in po_matchups:
+        w = int(pm["week"])
+        round_num = w - playoff_start + 1
+        round_key = f"week{round_num}"
+        m_type = pm.get("matchup_type") or ""
+        h_id = pm["home_manager_id"]
+        a_id = pm["away_manager_id"]
+        h_seed = seed_by_mgr.get(h_id, {}).get("seed")
+        a_seed = seed_by_mgr.get(a_id, {}).get("seed")
+        is_completed = w <= week
+        h_score = round(float(pm["home_score"] or 0.0), 2) if is_completed else None
+        a_score = round(float(pm["away_score"] or 0.0), 2) if is_completed else None
+
+        winner_team = None
+        if is_completed and h_score is not None and a_score is not None:
+            if h_score > a_score:
+                winner_team = pm["home_team"]
+            elif a_score > h_score:
+                winner_team = pm["away_team"]
+            else:
+                winner_team = "Tie"
+
+        game_obj = {
+            "matchupId": pm["matchup_id"],
+            "week": w,
+            "roundNumber": round_num,
+            "matchupType": m_type,
+            "status": "final" if is_completed else "upcoming",
+            "homeTeam": pm["home_team"],
+            "homeManager": pm["home_mgr"],
+            "homeSeed": h_seed,
+            "homeScore": h_score,
+            "awayTeam": pm["away_team"],
+            "awayManager": pm["away_mgr"],
+            "awaySeed": a_seed,
+            "awayScore": a_score,
+            "winnerTeam": winner_team,
+        }
+
+        is_rr_game = has_rr and (
+            m_type in ROUND_ROBIN_MATCHUP_TYPES
+            or (h_seed is not None and a_seed is not None and h_seed >= 7 and a_seed >= 7)
+        )
+        is_non_playoff = (not has_rr) and (
+            h_seed is not None and a_seed is not None and h_seed >= 7 and a_seed >= 7
+        )
+
+        if is_rr_game:
+            rr_games.append(game_obj)
+            if is_completed and h_id in rr_stats and a_id in rr_stats:
+                rr_stats[h_id]["pointsFor"] = round(rr_stats[h_id]["pointsFor"] + h_score, 2)
+                rr_stats[h_id]["pointsAgainst"] = round(rr_stats[h_id]["pointsAgainst"] + a_score, 2)
+                rr_stats[a_id]["pointsFor"] = round(rr_stats[a_id]["pointsFor"] + a_score, 2)
+                rr_stats[a_id]["pointsAgainst"] = round(rr_stats[a_id]["pointsAgainst"] + h_score, 2)
+                if h_score > a_score:
+                    rr_stats[h_id]["wins"] += 1
+                    rr_stats[a_id]["losses"] += 1
+                elif a_score > h_score:
+                    rr_stats[a_id]["wins"] += 1
+                    rr_stats[h_id]["losses"] += 1
+                else:
+                    rr_stats[h_id]["ties"] += 1
+                    rr_stats[a_id]["ties"] += 1
+        elif is_non_playoff:
+            non_playoff_games.append(game_obj)
+        else:
+            if round_key in rounds:
+                rounds[round_key].append(game_obj)
+
+    rr_standings = []
+    if has_rr and rr_stats:
+        sorted_rr = sorted(
+            rr_stats.values(),
+            key=lambda x: (-x["wins"], -x["ties"], -x["pointsFor"], x["seed"]),
+        )
+        for idx, row in enumerate(sorted_rr, start=1):
+            rr_standings.append(
+                {
+                    "rank": idx,
+                    "seed": row["seed"],
+                    "teamName": row["teamName"],
+                    "managerName": row["managerName"],
+                    "record": f"{row['wins']}-{row['losses']}-{row['ties']}" if row["ties"] else f"{row['wins']}-{row['losses']}",
+                    "pointsFor": row["pointsFor"],
+                    "pointsAgainst": row["pointsAgainst"],
+                }
+            )
+
+    picture = {
+        "leagueName": league_name,
+        "isProjected": is_projected,
+        "seedWeek": seed_week,
+        "roundWeeks": [playoff_start, playoff_start + 1, playoff_end],
+        "seeds": seeds,
+        "projectedRound1Matchups": projected_round1 if (is_projected or week == reg_end) else [],
+        "rounds": rounds,
+    }
+    if has_rr:
+        picture["roundRobin"] = {
+            "standings": rr_standings,
+            "games": rr_games,
+        }
+    else:
+        picture["nonPlayoffGames"] = non_playoff_games
+
+    return picture
+
+
+def build_playoff_scenarios(cur, year, week, league_id, standings_rows_for_div, season_ctx):
+    """Compute exact clinching/bye/bubble scenarios (or Finale tiebreaker wrap) via bitmask simulation."""
+    reg_end = season_ctx["regularSeasonEndWeek"]
+    weeks_remaining = max(0, reg_end - week)
+
+    teams = []
+    idx_by_mgr = {}
+    for idx, s in enumerate(standings_rows_for_div):
+        w = int(s.get("wins") or 0)
+        l = int(s.get("losses") or 0)
+        t = int(s.get("ties") or 0)
+        pf = round(float(s.get("points_for") or 0.0), 2)
+        rec = f"{w}-{l}-{t}" if t > 0 else f"{w}-{l}"
+        teams.append(
+            {
+                "idx": idx,
+                "managerId": s["manager_id"],
+                "standing": int(s["standing"]),
+                "teamName": s["team_name"],
+                "managerName": s["manager_name"],
+                "wins": w,
+                "losses": l,
+                "ties": t,
+                "effWins": w + 0.5 * t,
+                "pointsFor": pf,
+                "record": rec,
+            }
+        )
+        idx_by_mgr[s["manager_id"]] = idx
+
+    # Case B: Regular Season Finale (0 games left) -> how clinching & tiebreakers shook out
+    if weeks_remaining == 0:
+        by_record = {}
+        for tm in teams:
+            by_record.setdefault(tm["record"], []).append(tm)
+        tiebreakers = []
+        for rec, group in by_record.items():
+            if len(group) > 1:
+                ordered = sorted(group, key=lambda x: x["standing"])
+                seeds_in_group = [x["standing"] for x in ordered]
+                boundary = None
+                if any(s <= 2 for s in seeds_in_group) and any(s > 2 for s in seeds_in_group):
+                    boundary = "Decided Bye Week cutoff (Seed 2 vs Seed 3)"
+                elif any(s <= 6 for s in seeds_in_group) and any(s > 6 for s in seeds_in_group):
+                    boundary = "Decided Playoff cutoff (Seed 6 vs Seed 7)"
+                tiebreakers.append(
+                    {
+                        "record": rec,
+                        "boundaryImpact": boundary,
+                        "teamsOrderedByPF": [
+                            {
+                                "seed": x["standing"],
+                                "teamName": x["teamName"],
+                                "managerName": x["managerName"],
+                                "pointsFor": x["pointsFor"],
+                            }
+                            for x in ordered
+                        ],
+                    }
+                )
+        return {
+            "isFinaleRecap": True,
+            "weeksRemaining": 0,
+            "clinchedByes": [
+                {"seed": t["standing"], "teamName": t["teamName"], "managerName": t["managerName"], "record": t["record"], "pointsFor": t["pointsFor"]}
+                for t in teams if t["standing"] <= 2
+            ],
+            "clinchedWildCard": [
+                {"seed": t["standing"], "teamName": t["teamName"], "managerName": t["managerName"], "record": t["record"], "pointsFor": t["pointsFor"]}
+                for t in teams if 3 <= t["standing"] <= 6
+            ],
+            "eliminated": [
+                {"seed": t["standing"], "teamName": t["teamName"], "managerName": t["managerName"], "record": t["record"], "pointsFor": t["pointsFor"]}
+                for t in teams if t["standing"] >= 7
+            ],
+            "tiebreakerResolutions": tiebreakers,
+        }
+
+    # Case A: Remaining regular-season games exist (Playoff Push before Finale)
+    cur.execute(
+        """
+        SELECT week, home_manager_id, away_manager_id
+        FROM vffl.matchups
+        WHERE season_year = %s
+          AND league_id = %s
+          AND week > %s
+          AND week <= %s
+        ORDER BY week ASC, id ASC;
+        """,
+        (year, league_id, week, reg_end),
+    )
+    rem_rows = cur.fetchall()
+    sim_games = []
+    for r in rem_rows:
+        h_idx = idx_by_mgr.get(r["home_manager_id"])
+        a_idx = idx_by_mgr.get(r["away_manager_id"])
+        if h_idx is not None and a_idx is not None:
+            sim_games.append({"week": int(r["week"]), "homeIdx": h_idx, "awayIdx": a_idx})
+
+    num_games = len(sim_games)
+    if num_games == 0 or num_games > 15:
+        return {
+            "isFinaleRecap": False,
+            "weeksRemaining": weeks_remaining,
+            "note": f"Exact simulation skipped ({num_games} remaining games found).",
+            "byeRace": [],
+            "playoffBubble": [],
+        }
+
+    n_teams = len(teams)
+    total_masks = 1 << num_games
+
+    # Precompute team outcomes for top-2 (BYE) and top-6 (PLAYOFFS)
+    def evaluate_cutoff(cutoff_k):
+        clinched = []
+        eliminated = []
+        contenders = []
+
+        for t_idx in range(n_teams):
+            tm = teams[t_idx]
+            team_game_indices = [
+                gi for gi, g in enumerate(sim_games)
+                if g["homeIdx"] == t_idx or g["awayIdx"] == t_idx
+            ]
+            max_wins_add = len(team_game_indices)
+            any_in_or_tie = False
+            all_clean_in = True
+            win_out_all_clean = True
+            win_out_any_in_or_tie = False
+            win_out_all_in_with_pf = True
+            loss_any_in_or_tie = False
+            tie_rivals = set()
+
+            for mask in range(total_masks):
+                eff = [x["effWins"] for x in teams]
+                wins_added = 0
+                for gi, g in enumerate(sim_games):
+                    home_wins = bool((mask >> gi) & 1)
+                    winner_i = g["homeIdx"] if home_wins else g["awayIdx"]
+                    eff[winner_i] += 1.0
+                    if winner_i == t_idx:
+                        wins_added += 1
+
+                my_eff = eff[t_idx]
+                strictly_ahead = sum(1 for j in range(n_teams) if j != t_idx and eff[j] > my_eff)
+                tied_with = [j for j in range(n_teams) if j != t_idx and eff[j] == my_eff]
+
+                if strictly_ahead >= cutoff_k:
+                    status = "OUT"
+                    in_pf = False
+                elif strictly_ahead + len(tied_with) < cutoff_k:
+                    status = "CLEAN_IN"
+                    in_pf = True
+                else:
+                    status = "TIE"
+                    ahead_pf = sum(1 for j in tied_with if teams[j]["pointsFor"] > tm["pointsFor"])
+                    in_pf = (strictly_ahead + ahead_pf) < cutoff_k
+                    for j in tied_with:
+                        tie_rivals.add(j)
+
+                if status != "CLEAN_IN":
+                    all_clean_in = False
+                if status in ("CLEAN_IN", "TIE"):
+                    any_in_or_tie = True
+
+                if wins_added == max_wins_add:
+                    if status != "CLEAN_IN":
+                        win_out_all_clean = False
+                    if status in ("CLEAN_IN", "TIE"):
+                        win_out_any_in_or_tie = True
+                    if not in_pf:
+                        win_out_all_in_with_pf = False
+                else:
+                    if status in ("CLEAN_IN", "TIE"):
+                        loss_any_in_or_tie = True
+
+            if all_clean_in:
+                clinched.append(
+                    {
+                        "standing": tm["standing"],
+                        "teamName": tm["teamName"],
+                        "managerName": tm["managerName"],
+                        "record": tm["record"],
+                        "pointsFor": tm["pointsFor"],
+                    }
+                )
+            elif not any_in_or_tie:
+                eliminated.append(
+                    {
+                        "standing": tm["standing"],
+                        "teamName": tm["teamName"],
+                        "managerName": tm["managerName"],
+                        "record": tm["record"],
+                        "pointsFor": tm["pointsFor"],
+                    }
+                )
+            else:
+                if win_out_all_clean:
+                    tag = "Win & Bye" if cutoff_k == 2 else "Win & In"
+                    primary = f"Win next {max_wins_add} game(s) to clinch cleanly."
+                elif win_out_all_in_with_pf:
+                    tag = "Controls Destiny"
+                    primary = f"Win next {max_wins_add} game(s) and hold PF tiebreaker to clinch."
+                elif win_out_any_in_or_tie:
+                    tag = "Needs Help"
+                    primary = f"Must win next {max_wins_add} game(s) AND get outside help (or win PF tiebreaker)."
+                else:
+                    tag = "Longshot"
+                    primary = "Needs win-out plus major help and PF swing."
+
+                secondary = (
+                    "Can still clinch even with a loss if rivals lose / PF holds."
+                    if loss_any_in_or_tie
+                    else "Eliminated from this race with a loss."
+                )
+
+                upcoming = []
+                for gi in team_game_indices:
+                    g = sim_games[gi]
+                    opp_idx = g["awayIdx"] if g["homeIdx"] == t_idx else g["homeIdx"]
+                    opp = teams[opp_idx]
+                    upcoming.append(
+                        {
+                            "week": g["week"],
+                            "opponentTeamName": opp["teamName"],
+                            "opponentStanding": opp["standing"],
+                            "opponentRecord": opp["record"],
+                        }
+                    )
+
+                pf_ties = sorted(
+                    [
+                        {
+                            "rivalTeamName": teams[j]["teamName"],
+                            "rivalStanding": teams[j]["standing"],
+                            "pfDiff": round(tm["pointsFor"] - teams[j]["pointsFor"], 2),
+                            "rivalPointsFor": teams[j]["pointsFor"],
+                        }
+                        for j in tie_rivals
+                    ],
+                    key=lambda x: x["rivalStanding"],
+                )
+
+                contenders.append(
+                    {
+                        "standing": tm["standing"],
+                        "teamName": tm["teamName"],
+                        "managerName": tm["managerName"],
+                        "record": tm["record"],
+                        "pointsFor": tm["pointsFor"],
+                        "raceType": "BYE" if cutoff_k == 2 else "PLAYOFFS",
+                        "statusTag": tag,
+                        "upcomingMatchups": upcoming,
+                        "primaryPath": primary,
+                        "secondaryPath": secondary,
+                        "tiebreakers": pf_ties,
+                    }
+                )
+
+        return clinched, eliminated, contenders
+
+    clinched_byes, _, bye_race = evaluate_cutoff(2)
+    clinched_playoffs, eliminated_playoffs, playoff_bubble = evaluate_cutoff(6)
+
+    return {
+        "isFinaleRecap": False,
+        "weeksRemaining": weeks_remaining,
+        "openByeSpots": max(0, 2 - len(clinched_byes)),
+        "openPlayoffSpots": max(0, 6 - len(clinched_playoffs)),
+        "clinchedByes": clinched_byes,
+        "clinchedPlayoffs": clinched_playoffs,
+        "eliminatedFromPlayoffs": eliminated_playoffs,
+        "byeRace": bye_race,
+        "playoffBubble": playoff_bubble,
+    }
 
 
 def fmt_num(val, decimals=2):
@@ -288,8 +926,15 @@ def extract_context(year, week, output_path):
     red_league_name = next((ln for ln in all_league_names if "red" in ln.lower()), "Victra - Red Division")
     black_league_name = next((ln for ln in all_league_names if "black" in ln.lower()), "Victra - Black Division")
 
+    season_ctx = get_season_context(year, week)
+
     divisions = {}
     for div_key, league_name in [("redDivision", red_league_name), ("blackDivision", black_league_name)]:
+        div_league_id = next(
+            (r["league_id"] for r in matchups_rows if r["league_name"] == league_name),
+            next((r["league_id"] for r in standings_rows if r["league_name"] == league_name), None),
+        )
+        div_standings_raw = [s for s in standings_rows if s.get("league_name") == league_name]
         div_matchups = []
         for m in [r for r in matchups_rows if r["league_name"] == league_name]:
             home_score = float(m["home_score"] or 0.0)
@@ -395,17 +1040,28 @@ def extract_context(year, week, output_path):
             if p.get("league_name") == league_name
         ]
 
-        divisions[div_key] = {
+        div_payload = {
             "leagueName": league_name,
             "matchups": div_matchups,
             "weeklyProps": div_props,
             "standings": div_standings,
             "powerRankings": div_power,
         }
+        if (season_ctx["isPlayoffPush"] or season_ctx["isPlayoffWeek"]) and div_league_id is not None:
+            div_payload["playoffPicture"] = build_playoff_picture(
+                cur, year, week, div_league_id, league_name, season_ctx
+            )
+        if season_ctx["isPlayoffPush"] and div_league_id is not None:
+            div_payload["playoffScenarios"] = build_playoff_scenarios(
+                cur, year, week, div_league_id, div_standings_raw, season_ctx
+            )
+
+        divisions[div_key] = div_payload
 
     payload = {
         "seasonYear": year,
         "week": week,
+        "seasonContext": season_ctx,
         "redDivision": divisions["redDivision"],
         "blackDivision": divisions["blackDivision"],
     }
@@ -456,7 +1112,7 @@ def collect_validation_errors(year, week, data, starters_by_matchup_team):
     structural_errors = []
     missing_starters = []
 
-    required_top_keys = ["seasonYear", "week", "intro", "redDivision", "blackDivision", "outro"]
+    required_top_keys = ["seasonYear", "week", "episodeTitle", "intro", "redDivision", "blackDivision", "outro"]
     for k in required_top_keys:
         if k not in data or data[k] is None or data[k] == "":
             structural_errors.append(f"Missing or empty top-level key '{k}'")
@@ -469,15 +1125,22 @@ def collect_validation_errors(year, week, data, starters_by_matchup_team):
             f"JSON seasonYear/week ({data['seasonYear']}/{data['week']}) does not match target ({year}/{week})."
         )
 
+    season_ctx = get_season_context(year, week)
+    req_div_keys = [
+        "leagueName",
+        "matchups",
+        "weeklyPropsCommentary",
+        "standingsCommentary",
+        "powerRankingsCommentary",
+    ]
+    if season_ctx["requiresPlayoffPictureCommentary"]:
+        req_div_keys.append("playoffPictureCommentary")
+    if season_ctx["requiresPlayoffScenarioCommentary"]:
+        req_div_keys.append("playoffScenarioCommentary")
+
     for div_key in ("redDivision", "blackDivision"):
         div = data.get(div_key) or {}
-        for req_div_k in (
-            "leagueName",
-            "matchups",
-            "weeklyPropsCommentary",
-            "standingsCommentary",
-            "powerRankingsCommentary",
-        ):
+        for req_div_k in req_div_keys:
             if req_div_k not in div or not div[req_div_k]:
                 structural_errors.append(f"Missing or empty '{div_key}.{req_div_k}'")
         for m in div.get("matchups") or []:
@@ -629,6 +1292,8 @@ DIVISION_SCHEMA = {
         "matchups": {"type": "ARRAY", "items": MATCHUP_ITEM_SCHEMA},
         "weeklyPropsCommentary": {"type": "STRING"},
         "standingsCommentary": {"type": "STRING"},
+        "playoffPictureCommentary": {"type": "STRING", "nullable": True},
+        "playoffScenarioCommentary": {"type": "STRING", "nullable": True},
         "powerRankingsCommentary": {"type": "STRING"},
     },
     "required": [
@@ -645,12 +1310,13 @@ RECAP_RESPONSE_SCHEMA = {
     "properties": {
         "seasonYear": {"type": "INTEGER"},
         "week": {"type": "INTEGER"},
+        "episodeTitle": {"type": "STRING"},
         "intro": {"type": "ARRAY", "items": {"type": "STRING"}},
         "redDivision": DIVISION_SCHEMA,
         "blackDivision": DIVISION_SCHEMA,
         "outro": {"type": "STRING"},
     },
-    "required": ["seasonYear", "week", "intro", "redDivision", "blackDivision", "outro"],
+    "required": ["seasonYear", "week", "episodeTitle", "intro", "redDivision", "blackDivision", "outro"],
 }
 
 RECAP_SYSTEM_PROMPT = """You are an award-winning senior fantasy football columnist and lead analyst at ESPN (channeling the combined voices of Stephen A. Smith, Pat McAfee, Scott Van Pelt, Mina Kimes, Dan Orlovsky, Dick Vitale, Matthew Berry, Field Yates, and Bill Simmons).
@@ -658,15 +1324,28 @@ Your voice is punchy, witty, analytical, and slightly irreverent. You celebrate 
 
 You must generate the VFFL Weekly Head-to-Head (H2H) Recap JSON for both the Red Division and Black Division based strictly on the provided Neon database context payload.
 
-### MANDATORY RULES FOR ALL 10 SECTIONS:
+### CRITICAL SEASON STAGE & TONE RULES (READ `seasonContext` FIRST):
+- ALWAYS read `seasonContext.seasonPhase`, `seasonContext.stageLabel`, `seasonContext.toneCue`, `seasonContext.playoffRound`, `seasonContext.isRegularSeasonFinale`, `seasonContext.isChampionshipWeek`, and `seasonContext.hasRoundRobin` before writing a single word.
+- **Season Calendar:**
+  - 2023-2025: Regular Season = Weeks 1-14 (Playoff Push = Weeks 13-14, Finale = Week 14); Playoffs = Weeks 15-17 (standard non-playoff games for seeds 7-10, NO Round Robin).
+  - 2026-forward: Regular Season = Weeks 1-13 (Playoff Push = Weeks 12-13, Finale = Week 13); Playoffs = Weeks 14-16 (3-week Round Robin for seeds 7-10).
+- **Playoff Rounds (3 Weeks):**
+  - Playoff Week 1 (Wk 15 in 2023-2025 / Wk 14 in 2026+): Bye-week for seeds 1-2, Wild Card for seeds 3-6, and 1st Round Robin for seeds 7-10 (2026+ only).
+  - Playoff Week 2 (Wk 16 in 2023-2025 / Wk 15 in 2026+): Semifinals for surviving seeds 1-6, Consolation for eliminated seeds 1-6, and 2nd Round Robin for seeds 7-10 (2026+ only).
+  - Playoff Week 3 — Championship Week (Wk 17 in 2023-2025 / Wk 16 in 2026+): Championship (1st vs 2nd), Money Game (3rd vs 4th), Consolation (5th vs 6th), and 3rd Round Robin for seeds 7-10 (2026+ only).
+- **Tone Matching:** Match `seasonContext.toneCue` across `intro`, matchups, commentary, and `outro` (Season Opener Wk 1, Midseason Wk 7, Playoff Push / Regular Season Finale, Wild Card, Semifinals, Championship Week).
+
+### MANDATORY RULES FOR ALL SECTIONS:
+0. **episodeTitle** (String):
+   - A punchy, creative 5-10 word ESPN/podcast episode title that captures the tone, drama, and overarching theme of the week (matching `seasonContext.stageLabel`). Do NOT include `"Season X"` or `"Week Y"` prefixes.
 1. **intro** (Array of 2-3 strings):
-   - A punchy, creative 2-3 paragraph opening monologue setting the tone for the week across both the Red and Black divisions. Highlight overarching themes, crazy parity, blowouts, and heartbreak.
+   - A punchy, creative 2-3 paragraph opening monologue setting the tone for the exact `seasonContext.stageLabel` across both the Red and Black divisions. Highlight overarching themes, stakes, crazy parity, blowouts, and heartbreak.
 2. **redDivision.matchups** & **blackDivision.matchups** (5 matchups per division, 10 total):
    - Keep matchups in the exact order provided in the context JSON (`matchupRank` 1 to 5).
    - Copy `matchupId`, `matchupRank`, `matchupTitle`, `winningTeam`, `winningManager`, `winningScore`, `losingTeam`, `losingManager`, `losingScore`, and `margin` (`marginOfVictory`) directly from the context payload.
    - Each matchup MUST have 3 cohesive, natural-language ESPN SportsCenter-style paragraphs (NO bullet points):
      - **introParagraph** (Exactly 3 sentences):
-       - Sentence 1: Who beat whom, final score, and margin of victory.
+       - Sentence 1: Who beat whom, final score, margin of victory, and playoff/bracket stakes (`matchupType`) when applicable.
        - Sentence 2: How optimal the winner was (`managerialEfficiencyPct`%, `optimalScore` optimal points, `pointsLeftOnBench` left on bench) and how they performed against projection (`projectedScore`, `scoreVsProjDiff`).
        - Sentence 3: How optimal the loser was (`managerialEfficiencyPct`%, `optimalScore` optimal points, `pointsLeftOnBench` left on bench) and how they performed against projection (`projectedScore`, `scoreVsProjDiff`), explicitly noting if `couldLoserHaveWonWithOptimalLineup` is true.
      - **winnerParagraph** (1 rich paragraph):
@@ -679,12 +1358,22 @@ You must generate the VFFL Weekly Head-to-Head (H2H) Recap JSON for both the Red
        - Weave in granular NFL stat lines from `statLine` and explicitly roast bench players from `benchBlunders` (citing their `benchFpts` and `statLine`) who outscored starters.
 3. **weeklyPropsCommentary** (1 rich paragraph per division):
    - Spotlight the division's 9 weekly awards from `weeklyProps` (Head of the Table, Overachiever, Body Bag, Tough Luck, Heartbreak Kid, Any Given Sunday, Armchair Architect, The GOAT, You Shall Not Pass). Call out the winning managers, teams, players, and exact numbers.
-4. **standingsCommentary** (1 rich paragraph per division):
-   - Break down the division's H2H standings (`standings`), playoff seed tiers (Seeds 1-2 Automatic Qualifier, Seeds 3-6 Wildcard Hunt, Seeds 7-10 Outside Looking In), week-over-week movement (`standingDiffFromPriorWeek`), PF vs PA differentials (`diff`), and biggest overachievers/underachievers relative to `preseasonDraftProjRank` (`vsPreseasonProjDiff`).
-5. **powerRankingsCommentary** (1 rich paragraph per division):
+4. **standingsCommentary** (1 paragraph per division):
+   - **During Regular Season & Playoff Push:** Break down the division's H2H standings (`standings`), playoff seed tiers (Seeds 1-2 Bye, Seeds 3-6 Wild Card, Seeds 7-10 Outside Looking In), week-over-week movement (`standingDiffFromPriorWeek`), PF vs PA differentials (`diff`), and biggest overachievers/underachievers relative to `preseasonDraftProjRank` (`vsPreseasonProjDiff`).
+   - **During Playoffs (`seasonContext.isPlayoffWeek` is true):** Keep this a **brief reflection** on the standings, final regular-season seeding, and season-long PF/PA context (live bracket drama belongs in `playoffPictureCommentary`).
+5. **playoffPictureCommentary** (REQUIRED during Playoff Push & Playoffs; set to `null` in earlier regular-season weeks):
+   - Ground strictly in `playoffPicture` — ZERO GUESSING.
+   - During Playoff Push: break down the projected or newly locked bracket (Seeds 1-2 Bye, Wild Card Seeds 3 vs 6 and 4 vs 5, plus Round Robin Seeds 7-10 for 2026+).
+   - During Playoffs: break down the live bracket advancement, eliminations, Semifinals / Championship / Money Game / Consolation matchups, and Round Robin standings (2026+ only) or non-playoff games (2023-2025).
+6. **playoffScenarioCommentary** (REQUIRED during Playoff Push; set to `null` in earlier regular-season weeks and Playoffs):
+   - Ground strictly in `playoffScenarios` — ZERO GUESSING.
+   - When regular-season games remain (`weeksRemaining > 0`): break down exact bye-week (`byeRace`) and bubble (`playoffBubble`) clinching paths, `statusTag` labels, upcoming matchups, and PF tiebreakers (`tiebreakers`).
+   - On the Regular Season Finale (`isFinaleRecap` is true): recap how the clinching and PF tiebreakers (`tiebreakerResolutions`) officially shook out to lock the bracket.
+7. **powerRankingsCommentary** (1 rich paragraph per division):
    - Analyze the division's Season-to-Date Power Rankings (`powerRankings`), highlighting `stdPowerScore`, `stdRankDiffFromPriorWeek`, All-Play record (`stdAllPlayRecord`, `stdAllPlayWinPct`), managerial efficiency (`stdEfficiencyPct`), and discrepancies between true Power Rank (`stdPowerRank`) and H2H seed (`h2hStanding`).
-6. **outro** (1-2 paragraphs as a single string):
-   - A high-energy sign-off wrapping up the week and looking ahead to next week's slate across both divisions."""
+8. **outro** (1-2 paragraphs as a single string):
+   - **All weeks except Championship Week:** A high-energy sign-off wrapping up the week and looking ahead to next week's slate (or the next playoff round) across both divisions.
+   - **Championship Week (`seasonContext.isChampionshipWeek` is true):** A celebratory **season-ending sign-off** crowning both the Red Division and Black Division champions, saluting the season's defining storylines, and teasing the offseason and next season (do NOT say "see you next week")."""
 
 
 DEFAULT_MODEL_CHAIN = [
@@ -772,8 +1461,16 @@ def generate_and_load_recap(year, week):
     cur = conn.cursor(cursor_factory=RealDictCursor)
     starters_by_matchup_team = get_starters_by_matchup_team(cur, year, week)
 
+    season_ctx = context_data.get("seasonContext") or get_season_context(year, week)
+    stage_note = (
+        f"SEASON STAGE: {season_ctx['stageLabel']} (Phase: {season_ctx['seasonPhase']})\n"
+        f"TONE CUE: {season_ctx['toneCue']}\n"
+        f"REQUIRED PLAYOFF FIELDS: playoffPictureCommentary={season_ctx['requiresPlayoffPictureCommentary']}, "
+        f"playoffScenarioCommentary={season_ctx['requiresPlayoffScenarioCommentary']}\n"
+    )
     base_prompt = (
-        f"Generate the complete 10-section VFFL Weekly H2H Recap JSON for Season {year}, Week {week}.\n"
+        f"Generate the complete VFFL Weekly H2H Recap JSON for Season {year}, Week {week}.\n"
+        f"{stage_note}"
         f"CRITICAL REMINDER: Every single starter in every matchup (all 10 starters for the winner in `winnerParagraph` "
         f"and all 10 starters for the loser in `loserParagraph`) MUST be cited verbatim using their `requiredCitation` "
         f"string `Player Name (FPTS)`.\n\n"
@@ -909,8 +1606,11 @@ def render_markdown_from_neon(year, week, md_path):
             return f"🟡 {s}"
         return f"🔴 {s}"
 
+    season_ctx = get_season_context(year, week)
     lines = []
-    lines.append(f"# 🏈 VFFL {year} Week {week} H2H Recap 🏈\n")
+    ep_title = data.get("episodeTitle")
+    title_suffix = f" — {ep_title}" if ep_title else f" — {season_ctx['stageLabel']}"
+    lines.append(f"# 🏈 VFFL {year} Week {week} H2H Recap{title_suffix} 🏈\n")
 
     # 1. Intro
     intro = data.get("intro", [])
@@ -929,77 +1629,101 @@ def render_markdown_from_neon(year, week, md_path):
         div = data.get(div_key, {})
         league_name = div.get("leagueName", "")
 
-        # Matchups
-        lines.append(f"## ⚔️ {emoji} {div_header} MATCHUPS {emoji} ⚔️\n")
-        for m in div.get("matchups", []):
-            title_prefix = f"[{m.get('matchupTitle')}] " if m.get("matchupTitle") else ""
-            lines.append(
-                f"### {title_prefix}{m.get('winningTeam')} ({m.get('winningScore'):.2f}) def. "
-                f"{m.get('losingTeam')} ({m.get('losingScore'):.2f})\n"
-            )
-            lines.append(f"{m.get('introParagraph')}\n")
-            lines.append(f"{m.get('winnerParagraph')}\n")
-            lines.append(f"{m.get('loserParagraph')}\n")
-
-        # Weekly Props
-        lines.append(f"## 🏆 {emoji} {div_header} WEEKLY PROPS {emoji} 🏆\n")
-        lines.append(f"{div.get('weeklyPropsCommentary', '')}\n")
-        div_props = [p for p in props_rows if p.get("league_name") == league_name]
-        if div_props:
-            lines.append("| Award | Definition | Team | Manager | Player | Value | Context |")
-            lines.append("| :--- | :--- | :--- | :--- | :--- | ---: | :--- |")
-            for p in div_props:
-                val_str = f"{float(p['value']):.2f}" if p.get("value") is not None else "-"
+        def append_matchups():
+            lines.append(f"## ⚔️ {emoji} {div_header} MATCHUPS {emoji} ⚔️\n")
+            for m in div.get("matchups", []):
+                title_prefix = f"[{m.get('matchupTitle')}] " if m.get("matchupTitle") else ""
                 lines.append(
-                    f"| **{p.get('award')}** | {p.get('definition')} | {p.get('team_name')} | "
-                    f"{p.get('manager_name')} | {p.get('player_name') or '-'} | {val_str} | {p.get('supplemental') or '-'} |"
+                    f"### {title_prefix}{m.get('winningTeam')} ({m.get('winningScore'):.2f}) def. "
+                    f"{m.get('losingTeam')} ({m.get('losingScore'):.2f})\n"
                 )
-            lines.append("")
+                lines.append(f"{m.get('introParagraph')}\n")
+                lines.append(f"{m.get('winnerParagraph')}\n")
+                lines.append(f"{m.get('loserParagraph')}\n")
 
-        # Standings
-        lines.append(f"## 📊 {emoji} {div_header} STANDINGS {emoji} 📊\n")
-        lines.append(f"{div.get('standingsCommentary', '')}\n")
-        div_std = [s for s in standings_rows if s.get("league_name") == league_name]
-        if div_std:
-            lines.append("| Seed | +/- | Team Name | Manager | W-L-T | PF | PA | +/- DIFF | Preseason Rank |")
-            lines.append("| :--- | :---: | :--- | :--- | :---: | ---: | ---: | ---: | :---: |")
-            for s in div_std:
-                diff_val = float(s.get("diff") or 0.0)
-                diff_str = f"+{diff_val:.2f}" if diff_val > 0 else f"{diff_val:.2f}"
-                lines.append(
-                    f"| {fmt_seed_badge(s.get('standing'))} | {fmt_diff_arrow(s.get('standing_diff'))} | "
-                    f"**{s.get('team_name')}** | {s.get('manager_name')} | "
-                    f"{s.get('wins')}-{s.get('losses')}-{s.get('ties')} | "
-                    f"{float(s.get('points_for') or 0.0):.2f} | {float(s.get('points_against') or 0.0):.2f} | "
-                    f"{diff_str} | {s.get('preseason_proj_rank') or '-'} |"
-                )
-            lines.append("")
+        def append_props():
+            lines.append(f"## 🏆 {emoji} {div_header} WEEKLY PROPS {emoji} 🏆\n")
+            lines.append(f"{div.get('weeklyPropsCommentary', '')}\n")
+            div_props = [p for p in props_rows if p.get("league_name") == league_name]
+            if div_props:
+                lines.append("| Award | Definition | Team | Manager | Player | Value | Context |")
+                lines.append("| :--- | :--- | :--- | :--- | :--- | ---: | :--- |")
+                for p in div_props:
+                    val_str = f"{float(p['value']):.2f}" if p.get("value") is not None else "-"
+                    lines.append(
+                        f"| **{p.get('award')}** | {p.get('definition')} | {p.get('team_name')} | "
+                        f"{p.get('manager_name')} | {p.get('player_name') or '-'} | {val_str} | {p.get('supplemental') or '-'} |"
+                    )
+                lines.append("")
 
-        # Power Rankings
-        lines.append(f"## ⚡ {emoji} {div_header} POWER RANKINGS {emoji} ⚡\n")
-        lines.append(f"{div.get('powerRankingsCommentary', '')}\n")
-        div_pwr = [p for p in power_rows if p.get("league_name") == league_name]
-        if div_pwr:
-            lines.append(
-                "| Power Rank | +/- | Team Name | H2H Seed | Power Score | All-Play (W-L-T) | All-Play % | Actual FPTS | Optimal FPTS | Efficiency % |"
-            )
-            lines.append("| :---: | :---: | :--- | :---: | ---: | :---: | ---: | ---: | ---: | ---: |")
-            for p in div_pwr:
+        def append_standings():
+            lines.append(f"## 📊 {emoji} {div_header} STANDINGS {emoji} 📊\n")
+            lines.append(f"{div.get('standingsCommentary', '')}\n")
+            div_std = [s for s in standings_rows if s.get("league_name") == league_name]
+            if div_std:
+                lines.append("| Seed | +/- | Team Name | Manager | W-L-T | PF | PA | +/- DIFF | Preseason Rank |")
+                lines.append("| :--- | :---: | :--- | :--- | :---: | ---: | ---: | ---: | :---: |")
+                for s in div_std:
+                    diff_val = float(s.get("diff") or 0.0)
+                    diff_str = f"+{diff_val:.2f}" if diff_val > 0 else f"{diff_val:.2f}"
+                    lines.append(
+                        f"| {fmt_seed_badge(s.get('standing'))} | {fmt_diff_arrow(s.get('standing_diff'))} | "
+                        f"**{s.get('team_name')}** | {s.get('manager_name')} | "
+                        f"{s.get('wins')}-{s.get('losses')}-{s.get('ties')} | "
+                        f"{float(s.get('points_for') or 0.0):.2f} | {float(s.get('points_against') or 0.0):.2f} | "
+                        f"{diff_str} | {s.get('preseason_proj_rank') or '-'} |"
+                    )
+                lines.append("")
+
+        def append_playoff_picture(include_scenarios=False):
+            header_title = "PLAYOFF PICTURE & SCENARIOS" if include_scenarios else "PLAYOFF PICTURE"
+            lines.append(f"## 🏟️ {emoji} {div_header} {header_title} {emoji} 🏟️\n")
+            if div.get("playoffPictureCommentary"):
+                lines.append(f"{div.get('playoffPictureCommentary')}\n")
+            if include_scenarios and div.get("playoffScenarioCommentary"):
+                lines.append(f"### Clinching & Tiebreaker Scenarios\n")
+                lines.append(f"{div.get('playoffScenarioCommentary')}\n")
+
+        def append_power_rankings():
+            lines.append(f"## ⚡ {emoji} {div_header} POWER RANKINGS {emoji} ⚡\n")
+            lines.append(f"{div.get('powerRankingsCommentary', '')}\n")
+            div_pwr = [p for p in power_rows if p.get("league_name") == league_name]
+            if div_pwr:
                 lines.append(
-                    f"| **{p.get('std_power_rank')}** | {fmt_diff_arrow(p.get('std_rank_diff'))} | "
-                    f"**{p.get('team_name')}** | {p.get('standing')} | "
-                    f"{float(p.get('std_power_score') or 0.0):.2f} | "
-                    f"{p.get('std_ap_wins')}-{p.get('std_ap_losses')}-{p.get('std_ap_ties')} | "
-                    f"{float(p.get('std_ap_win_pct') or 0.0) * 100.0:.1f}% | "
-                    f"{float(p.get('std_act_fpts') or 0.0):.2f} | {float(p.get('std_opt_fpts') or 0.0):.2f} | "
-                    f"{float(p.get('std_eff_pct') or 0.0) * 100.0:.1f}% |"
+                    "| Power Rank | +/- | Team Name | H2H Seed | Power Score | All-Play (W-L-T) | All-Play % | Actual FPTS | Optimal FPTS | Efficiency % |"
                 )
-            lines.append("")
+                lines.append("| :---: | :---: | :--- | :---: | ---: | :---: | ---: | ---: | ---: | ---: |")
+                for p in div_pwr:
+                    lines.append(
+                        f"| **{p.get('std_power_rank')}** | {fmt_diff_arrow(p.get('std_rank_diff'))} | "
+                        f"**{p.get('team_name')}** | {p.get('standing')} | "
+                        f"{float(p.get('std_power_score') or 0.0):.2f} | "
+                        f"{p.get('std_ap_wins')}-{p.get('std_ap_losses')}-{p.get('std_ap_ties')} | "
+                        f"{float(p.get('std_ap_win_pct') or 0.0) * 100.0:.1f}% | "
+                        f"{float(p.get('std_act_fpts') or 0.0):.2f} | {float(p.get('std_opt_fpts') or 0.0):.2f} | "
+                        f"{float(p.get('std_eff_pct') or 0.0) * 100.0:.1f}% |"
+                    )
+                lines.append("")
+
+        for section_key in season_ctx["sectionOrder"]:
+            if section_key == "matchups":
+                append_matchups()
+            elif section_key == "weeklyProps":
+                append_props()
+            elif section_key == "standings":
+                append_standings()
+            elif section_key == "playoffPictureAndScenarios":
+                append_playoff_picture(include_scenarios=True)
+            elif section_key == "playoffPicture":
+                append_playoff_picture(include_scenarios=False)
+            elif section_key == "powerRankings":
+                append_power_rankings()
 
         lines.append("---\n")
 
-    # 10. Outro
-    lines.append("## 🎙️ The Final Word 🎙️\n")
+    # Outro
+    outro_title = "Season Finale — The Final Word" if season_ctx["isChampionshipWeek"] else "The Final Word"
+    lines.append(f"## 🎙️ {outro_title} 🎙️\n")
     lines.append(f"{data.get('outro', '')}\n")
 
     with open(md_path, "w", encoding="utf-8") as f:
