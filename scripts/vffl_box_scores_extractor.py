@@ -144,6 +144,8 @@ for league_id in league_ids:
         for bm in bye_matchups:
             processed_box_scores.append((bm, True))
 
+    synced_matchup_ids = []
+
     for matchup, is_paired_bye in processed_box_scores:
         home_team = matchup.home_team
         away_team = matchup.away_team
@@ -233,6 +235,8 @@ for league_id in league_ids:
                   matchup.home_score, matchup.away_score, home_proj, away_proj))
             matchup_id = cursor.fetchone()[0]
 
+        synced_matchup_ids.append(matchup_id)
+
         # Level 1.5: Idempotency for Child Tables
         cursor.execute("DELETE FROM vffl.matchup_rosters WHERE matchup_id = %s;", (matchup_id,))
 
@@ -298,6 +302,16 @@ for league_id in league_ids:
                                     roster_id, stat_id, stat_value, stat_points
                                 ) VALUES (%s, %s, %s, %s);
                             """, (roster_id, str(stat_id), stat_value, stat_points))
+
+    # Prune stale matchups for this league/week (e.g. after manual ESPN playoff bracket edits)
+    if synced_matchup_ids:
+        cursor.execute("""
+            DELETE FROM vffl.matchups
+            WHERE season_year = %s AND league_id = %s AND week = %s
+              AND id <> ALL(%s);
+        """, (year, league_id, week, synced_matchup_ids))
+        if cursor.rowcount > 0:
+            print(f"Pruned {cursor.rowcount} stale matchup(s) for League {league_id}, Week {week}.")
 
 # Level 3: Internal Stat Population Fallback (for edge cases where BoxPlayer breakdown is absent)
 print("\nBackfilling any missing matchup player stats from the global pool...")
