@@ -1,22 +1,57 @@
-export default function PlayersAndLineupsPage() {
+import BroadcastLoader from "@/components/vffl/BroadcastLoader";
+import CategoryBar from "@/components/vffl/players-lineups/CategoryBar";
+import PlayersLineupsHeader from "@/components/vffl/players-lineups/PlayersLineupsHeader";
+import PlayersLineupsWorkspace from "@/components/vffl/players-lineups/PlayersLineupsWorkspace";
+import {
+  getHofFilterOptions,
+  getHofPlayersLineupsCards,
+} from "@/db/queries/hof-players-lineups";
+import { parseHofFilters } from "@/types/hof-players-lineups";
+import { getRecordBacking } from "./actions";
+
+export const dynamic = "force-dynamic";
+
+interface PlayersLineupsPageProps {
+  searchParams: Promise<{
+    league?: string | string[];
+    manager?: string | string[];
+    nfl?: string | string[];
+    position?: string | string[];
+    scope?: string | string[];
+    window?: string | string[];
+    category?: string | string[];
+    timeframe?: string | string[];
+  }>;
+}
+
+export default async function PlayersAndLineupsPage({
+  searchParams,
+}: PlayersLineupsPageProps) {
+  const resolvedParams = await searchParams;
+  const filters = parseHofFilters(resolvedParams);
+
+  const [filterOptions, cards] = await Promise.all([
+    getHofFilterOptions(),
+    getHofPlayersLineupsCards(filters),
+  ]);
+
   return (
-    <div className="bg-[var(--vfsn-surface)] border border-[var(--vfsn-border)] rounded-xl overflow-hidden">
-      
-      {/* Replicated .team-card-header */}
-      <div className="px-5 py-4 bg-white/[0.03] border-b border-[var(--vfsn-border)] flex justify-between items-center">
-        <h1 className="text-[1.1rem] font-bold text-[var(--vfsn-text)] m-0 flex-1">
-          Hall of Fame: Players & Lineups
-        </h1>
-        {/* Placeholder for future action buttons, like your CSV Export */}
-      </div>
+    <div className="w-full max-w-[1800px] mx-auto px-[50px] py-8 flex flex-col gap-8 text-[var(--vfsn-text)]">
+      <PlayersLineupsHeader filters={filters} filterOptions={filterOptions} />
 
-      {/* Main Content Area */}
-      <div className="p-5">
-        <p className="text-sm font-medium opacity-60">
-          Data integration and tables are currently under construction.
-        </p>
-      </div>
-
+      <BroadcastLoader>
+        <div className="w-full flex flex-col gap-8">
+          <CategoryBar
+            category={filters.category}
+            timeframe={filters.timeframe}
+          />
+          <PlayersLineupsWorkspace
+            cards={cards}
+            filters={filters}
+            fetchBacking={getRecordBacking}
+          />
+        </div>
+      </BroadcastLoader>
     </div>
   );
 }
