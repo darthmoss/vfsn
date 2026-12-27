@@ -1,22 +1,22 @@
-export default function StreaksAndMilestonesPage() {
-  return (
-    <div className="bg-[var(--vfsn-surface)] border border-[var(--vfsn-border)] rounded-xl overflow-hidden">
-      
-      {/* Replicated .team-card-header */}
-      <div className="px-5 py-4 bg-white/[0.03] border-b border-[var(--vfsn-border)] flex justify-between items-center">
-        <h1 className="text-[1.1rem] font-bold text-[var(--vfsn-text)] m-0 flex-1">
-          Hall of Fame: Streaks & Milestones
-        </h1>
-        {/* Placeholder for future action buttons, like your CSV Export */}
-      </div>
+import { redirect } from "next/navigation";
 
-      {/* Main Content Area */}
-      <div className="p-5">
-        <p className="text-sm font-medium opacity-60">
-          Data integration and tables are currently under construction.
-        </p>
-      </div>
+type RawParam = string | string[] | undefined;
 
-    </div>
-  );
+interface StreaksMilestonesRedirectProps {
+  searchParams: Promise<Record<string, RawParam>>;
+}
+
+export default async function StreaksMilestonesRedirect({
+  searchParams,
+}: StreaksMilestonesRedirectProps) {
+  const resolved = await searchParams;
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(resolved)) {
+    const first = Array.isArray(value) ? value[0] : value;
+    if (first !== undefined) {
+      params.set(key, first);
+    }
+  }
+  const qs = params.toString();
+  redirect(qs ? `/vffl/hof/streaks?${qs}` : "/vffl/hof/streaks");
 }
