@@ -1,66 +1,22 @@
-import { and, eq } from "drizzle-orm";
-import { db } from "@/db";
-import { vfflVwSeasonRecordsBase } from "@/db/schema";
-import BroadcastLoader from "@/components/vffl/BroadcastLoader";
-import SeasonRecordsHeader from "@/components/vffl/season-records/SeasonRecordsHeader";
-import RecordsCategoryTabs from "@/components/vffl/season-records/RecordsCategoryTabs";
-import SeasonRecordsWorkspace from "@/components/vffl/season-records/SeasonRecordsWorkspace";
-import {
-  parseRecordCategoryTab,
-  parseRecordScope,
-  parseSeasonType,
-  scopeToDb,
-  seasonTypeToDb,
-} from "./mockData";
-import { buildRecordPayloads } from "./recordSpecs";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
+type RawParam = string | string[] | undefined;
 
-interface SeasonRecordsPageProps {
-  searchParams: Promise<{
-    scope?: string;
-    seasonType?: string;
-    tab?: string;
-  }>;
+interface SeasonRecordsRedirectProps {
+  searchParams: Promise<Record<string, RawParam>>;
 }
 
-export default async function SeasonRecordsPage({
+export default async function SeasonRecordsRedirect({
   searchParams,
-}: SeasonRecordsPageProps) {
-  const resolvedParams = await searchParams;
-  const scope = parseRecordScope(resolvedParams.scope);
-  const seasonType = parseSeasonType(resolvedParams.seasonType);
-  const activeTab = parseRecordCategoryTab(resolvedParams.tab);
-
-  const dbScope = scopeToDb(scope);
-  const dbSeasonType = seasonTypeToDb(seasonType);
-
-  const scopedRows = await db
-    .select()
-    .from(vfflVwSeasonRecordsBase)
-    .where(
-      and(
-        eq(vfflVwSeasonRecordsBase.scope, dbScope),
-        eq(vfflVwSeasonRecordsBase.seasonType, dbSeasonType)
-      )
-    );
-
-  const cards = buildRecordPayloads(scopedRows, activeTab);
-
-  return (
-    <div className="w-full max-w-[1800px] mx-auto px-[50px] py-8 flex flex-col gap-8 text-[var(--vfsn-text)]">
-      <SeasonRecordsHeader scope={scope} seasonType={seasonType} />
-
-      <BroadcastLoader>
-        <div className="w-full flex flex-col gap-8">
-          <RecordsCategoryTabs activeTab={activeTab} />
-          <SeasonRecordsWorkspace
-            cards={cards}
-            scope={scope}
-            seasonType={seasonType}
-          />
-        </div>
-      </BroadcastLoader>
-    </div>
-  );
+}: SeasonRecordsRedirectProps) {
+  const resolved = await searchParams;
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(resolved)) {
+    const first = Array.isArray(value) ? value[0] : value;
+    if (first !== undefined) {
+      params.set(key, first);
+    }
+  }
+  const qs = params.toString();
+  redirect(qs ? `/vffl/hof/season?${qs}` : "/vffl/hof/season");
 }

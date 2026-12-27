@@ -491,7 +491,7 @@ export default async function StandingsPage({
           seasonYear={seasonYear}
           week={week}
           label="League Leaderboard"
-          title="VFFL Standings"
+          title="VFFL Standings & Playoffs"
           interactive
           seasonOptions={seasonOptions}
           weekOptions={weekOptions}

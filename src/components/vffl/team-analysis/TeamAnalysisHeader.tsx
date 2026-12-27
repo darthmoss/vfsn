@@ -178,7 +178,7 @@ export default function TeamAnalysisHeader({
         </div>
 
         <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight m-0">
-          Team Analysis
+          Teams
         </h1>
       </div>
 

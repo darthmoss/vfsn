@@ -1,57 +1,22 @@
-import BroadcastLoader from "@/components/vffl/BroadcastLoader";
-import CategoryBar from "@/components/vffl/players-lineups/CategoryBar";
-import PlayersLineupsHeader from "@/components/vffl/players-lineups/PlayersLineupsHeader";
-import PlayersLineupsWorkspace from "@/components/vffl/players-lineups/PlayersLineupsWorkspace";
-import {
-  getHofFilterOptions,
-  getHofPlayersLineupsCards,
-} from "@/db/queries/hof-players-lineups";
-import { parseHofFilters } from "@/types/hof-players-lineups";
-import { getRecordBacking } from "./actions";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
+type RawParam = string | string[] | undefined;
 
-interface PlayersLineupsPageProps {
-  searchParams: Promise<{
-    league?: string | string[];
-    manager?: string | string[];
-    nfl?: string | string[];
-    position?: string | string[];
-    scope?: string | string[];
-    window?: string | string[];
-    category?: string | string[];
-    timeframe?: string | string[];
-  }>;
+interface PlayersLineupsRedirectProps {
+  searchParams: Promise<Record<string, RawParam>>;
 }
 
-export default async function PlayersAndLineupsPage({
+export default async function PlayersLineupsRedirect({
   searchParams,
-}: PlayersLineupsPageProps) {
-  const resolvedParams = await searchParams;
-  const filters = parseHofFilters(resolvedParams);
-
-  const [filterOptions, cards] = await Promise.all([
-    getHofFilterOptions(),
-    getHofPlayersLineupsCards(filters),
-  ]);
-
-  return (
-    <div className="w-full max-w-[1800px] mx-auto px-[50px] py-8 flex flex-col gap-8 text-[var(--vfsn-text)]">
-      <PlayersLineupsHeader filters={filters} filterOptions={filterOptions} />
-
-      <BroadcastLoader>
-        <div className="w-full flex flex-col gap-8">
-          <CategoryBar
-            category={filters.category}
-            timeframe={filters.timeframe}
-          />
-          <PlayersLineupsWorkspace
-            cards={cards}
-            filters={filters}
-            fetchBacking={getRecordBacking}
-          />
-        </div>
-      </BroadcastLoader>
-    </div>
-  );
+}: PlayersLineupsRedirectProps) {
+  const resolved = await searchParams;
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(resolved)) {
+    const first = Array.isArray(value) ? value[0] : value;
+    if (first !== undefined) {
+      params.set(key, first);
+    }
+  }
+  const qs = params.toString();
+  redirect(qs ? `/vffl/hof/players-lineups?${qs}` : "/vffl/hof/players-lineups");
 }

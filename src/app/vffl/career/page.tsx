@@ -1,51 +1,22 @@
-import {
-  CAREER_RECORD_CATEGORIES,
-  type CareerRecordCategory,
-} from "@/lib/vffl/career-records-types";
-import {
-  getCareerRecordsData,
-  parseCareerAggregation,
-  parseCareerScope,
-  parseCareerWindow,
-} from "@/lib/vffl/career-records-queries";
-import CareerRecordsClient from "@/components/vffl/career-records/CareerRecordsClient";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
+type RawParam = string | string[] | undefined;
 
-interface CareerPageProps {
-  searchParams: Promise<{
-    scope?: string;
-    window?: string;
-    aggregation?: string;
-    category?: string;
-  }>;
+interface CareerRedirectProps {
+  searchParams: Promise<Record<string, RawParam>>;
 }
 
-function parseCareerCategory(raw: string | undefined): CareerRecordCategory {
-  const normalized = raw?.toLowerCase();
-  const match = CAREER_RECORD_CATEGORIES.find((c) => c === normalized);
-  return match ?? "winning";
-}
-
-export default async function CareerPage({ searchParams }: CareerPageProps) {
+export default async function CareerRedirect({
+  searchParams,
+}: CareerRedirectProps) {
   const resolved = await searchParams;
-  const scope = parseCareerScope(resolved.scope);
-  const windowFilter = parseCareerWindow(resolved.window);
-  const aggregation = parseCareerAggregation(resolved.aggregation);
-  const initialCategory = parseCareerCategory(resolved.category);
-
-  const payload = await getCareerRecordsData({
-    scope,
-    window: windowFilter,
-    aggregation,
-  });
-
-  return (
-    <div className="w-full max-w-[1800px] mx-auto pr-8 space-y-8 text-[var(--vfsn-text)]">
-      <CareerRecordsClient
-        payload={payload}
-        initialCategory={initialCategory}
-      />
-    </div>
-  );
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(resolved)) {
+    const first = Array.isArray(value) ? value[0] : value;
+    if (first !== undefined) {
+      params.set(key, first);
+    }
+  }
+  const qs = params.toString();
+  redirect(qs ? `/vffl/hof/career?${qs}` : "/vffl/hof/career");
 }
