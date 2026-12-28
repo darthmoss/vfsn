@@ -1,0 +1,191 @@
+CREATE OR REPLACE VIEW nfl.vw_standings AS
+WITH season_max_weeks AS (
+    SELECT
+        season_year,
+        MAX(week) AS max_week
+    FROM nfl.games
+    WHERE season_type = 2
+      AND status = 'STATUS_FINAL'
+    GROUP BY season_year
+),
+season_weeks AS (
+    SELECT
+        smw.season_year,
+        gs.week
+    FROM season_max_weeks smw
+    CROSS JOIN LATERAL generate_series(1, smw.max_week) AS gs(week)
+),
+team_games AS (
+    SELECT
+        season_year,
+        week,
+        home_team_id AS team_id,
+        1 AS gp,
+        CASE WHEN home_score > away_score THEN 1 ELSE 0 END AS w,
+        CASE WHEN home_score < away_score THEN 1 ELSE 0 END AS l,
+        CASE WHEN home_score = away_score THEN 1 ELSE 0 END AS t,
+        home_score AS pf,
+        away_score AS pa
+    FROM nfl.games
+    WHERE season_type = 2
+      AND status = 'STATUS_FINAL'
+      AND home_score IS NOT NULL
+      AND away_score IS NOT NULL
+
+    UNION ALL
+
+    SELECT
+        season_year,
+        week,
+        away_team_id AS team_id,
+        1 AS gp,
+        CASE WHEN away_score > home_score THEN 1 ELSE 0 END AS w,
+        CASE WHEN away_score < home_score THEN 1 ELSE 0 END AS l,
+        CASE WHEN away_score = home_score THEN 1 ELSE 0 END AS t,
+        away_score AS pf,
+        home_score AS pa
+    FROM nfl.games
+    WHERE season_type = 2
+      AND status = 'STATUS_FINAL'
+      AND home_score IS NOT NULL
+      AND away_score IS NOT NULL
+),
+weekly_team_stats AS (
+    SELECT
+        season_year,
+        week,
+        team_id,
+        SUM(gp) AS wk_gp,
+        SUM(w) AS wk_w,
+        SUM(l) AS wk_l,
+        SUM(t) AS wk_t,
+        SUM(pf) AS wk_pf,
+        SUM(pa) AS wk_pa
+    FROM team_games
+    GROUP BY season_year, week, team_id
+),
+cumulative_stats AS (
+    SELECT
+        sw.season_year,
+        sw.week,
+        t.id AS team_id,
+        t.abbreviation,
+        t.display_name,
+        t.conference,
+        t.division,
+        SUM(COALESCE(wts.wk_gp, 0)) OVER (
+            PARTITION BY sw.season_year, t.id
+            ORDER BY sw.week
+            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        )::integer AS games_played,
+        SUM(COALESCE(wts.wk_w, 0)) OVER (
+            PARTITION BY sw.season_year, t.id
+            ORDER BY sw.week
+            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        )::integer AS wins,
+        SUM(COALESCE(wts.wk_l, 0)) OVER (
+            PARTITION BY sw.season_year, t.id
+            ORDER BY sw.week
+            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        )::integer AS losses,
+        SUM(COALESCE(wts.wk_t, 0)) OVER (
+            PARTITION BY sw.season_year, t.id
+            ORDER BY sw.week
+            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        )::integer AS ties,
+        SUM(COALESCE(wts.wk_pf, 0)) OVER (
+            PARTITION BY sw.season_year, t.id
+            ORDER BY sw.week
+            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        )::integer AS points_for,
+        SUM(COALESCE(wts.wk_pa, 0)) OVER (
+            PARTITION BY sw.season_year, t.id
+            ORDER BY sw.week
+            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        )::integer AS points_against
+    FROM season_weeks sw
+    CROSS JOIN nfl.teams t
+    LEFT JOIN weekly_team_stats wts
+        ON wts.season_year = sw.season_year
+       AND wts.week = sw.week
+       AND wts.team_id = t.id
+    WHERE COALESCE(t.is_active, TRUE) = TRUE
+      AND COALESCE(t.is_all_star, FALSE) = FALSE
+),
+computed_metrics AS (
+    SELECT
+        season_year,
+        week,
+        team_id,
+        abbreviation,
+        display_name,
+        conference,
+        division,
+        games_played,
+        wins,
+        losses,
+        ties,
+        ROUND((wins + ties * 0.5) / NULLIF(games_played, 0)::numeric, 3)::real AS win_pct,
+        points_for,
+        points_against,
+        (points_for - points_against)::integer AS point_diff,
+        ROUND((points_for - points_against) / NULLIF(games_played, 0)::numeric, 2)::real AS avg_point_diff
+    FROM cumulative_stats
+),
+ranked AS (
+    SELECT
+        season_year,
+        week,
+        team_id,
+        abbreviation,
+        display_name,
+        conference,
+        division,
+        games_played,
+        wins,
+        losses,
+        ties,
+        win_pct,
+        points_for,
+        points_against,
+        point_diff,
+        avg_point_diff,
+        RANK() OVER (
+            PARTITION BY season_year, week, conference, division
+            ORDER BY win_pct DESC NULLS LAST, point_diff DESC, points_for DESC
+        )::integer AS division_rank,
+        RANK() OVER (
+            PARTITION BY season_year, week, conference
+            ORDER BY win_pct DESC NULLS LAST, point_diff DESC, points_for DESC
+        )::integer AS conference_rank,
+        RANK() OVER (
+            PARTITION BY season_year, week
+            ORDER BY win_pct DESC NULLS LAST, point_diff DESC, points_for DESC
+        )::integer AS league_rank
+    FROM computed_metrics
+)
+SELECT
+    season_year,
+    week,
+    team_id,
+    abbreviation,
+    display_name,
+    conference,
+    division,
+    games_played,
+    wins,
+    losses,
+    ties,
+    win_pct,
+    points_for,
+    points_against,
+    point_diff,
+    avg_point_diff,
+    division_rank,
+    conference_rank,
+    league_rank,
+    (LAG(league_rank) OVER (
+        PARTITION BY season_year, team_id
+        ORDER BY week
+    ) - league_rank)::integer AS standing_diff
+FROM ranked;

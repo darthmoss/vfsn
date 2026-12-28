@@ -1,0 +1,133 @@
+WITH fantasy_weeks AS (
+    SELECT DISTINCT season_year, week
+    FROM vffl.player_stats
+),
+team_game_fpts AS (
+    SELECT
+        g.id AS game_id,
+        CASE
+            WHEN g.home_team_id = ps.opponent_id THEN g.away_team_id
+            ELSE g.home_team_id
+        END AS team_id,
+        ROUND(COALESCE(SUM(ps.stat_points), 0::real)::numeric, 2)::real AS total_fpts,
+        ROUND(COALESCE(SUM(ps.stat_points) FILTER (WHERE p.position = 'QB'), 0::real)::numeric, 2)::real AS qb_fpts,
+        ROUND(COALESCE(SUM(ps.stat_points) FILTER (WHERE p.position = 'RB'), 0::real)::numeric, 2)::real AS rb_fpts,
+        ROUND(COALESCE(SUM(ps.stat_points) FILTER (WHERE p.position = 'WR'), 0::real)::numeric, 2)::real AS wr_fpts,
+        ROUND(COALESCE(SUM(ps.stat_points) FILTER (WHERE p.position = 'TE'), 0::real)::numeric, 2)::real AS te_fpts,
+        ROUND(COALESCE(SUM(ps.stat_points) FILTER (WHERE p.position = 'K'), 0::real)::numeric, 2)::real AS k_fpts,
+        ROUND(COALESCE(SUM(ps.stat_points) FILTER (WHERE p.position = 'D/ST'), 0::real)::numeric, 2)::real AS dst_fpts,
+        COUNT(DISTINCT ps.player_id)::integer AS player_count
+    FROM vffl.player_stats ps
+    JOIN vffl.players p
+        ON p.id = ps.player_id
+    JOIN nfl.games g
+        ON g.season_year = ps.season_year
+       AND g.season_type = 2
+       AND g.week = ps.week
+       AND (g.home_team_id = ps.opponent_id OR g.away_team_id = ps.opponent_id)
+    WHERE ps.opponent_id IS NOT NULL
+      AND g.status = 'STATUS_FINAL'
+    GROUP BY g.id, 2
+),
+game_scores AS (
+    SELECT
+        g.id AS game_id,
+        g.season_year,
+        g.season_type,
+        g.week,
+        g.round_name,
+        g.kickoff_at,
+        g.status,
+        g.status_detail,
+        g.home_team_id,
+        ht.abbreviation AS home_abbreviation,
+        ht.display_name AS home_display_name,
+        g.away_team_id,
+        at.abbreviation AS away_abbreviation,
+        at.display_name AS away_display_name,
+        g.home_score,
+        g.away_score,
+        (g.home_score - g.away_score)::integer AS real_margin,
+        CASE
+            WHEN g.home_score > g.away_score THEN g.home_team_id
+            WHEN g.away_score > g.home_score THEN g.away_team_id
+            ELSE NULL
+        END AS real_winner_id,
+        COALESCE(hf.total_fpts, 0::real) AS home_fpts,
+        COALESCE(af.total_fpts, 0::real) AS away_fpts,
+        ROUND((COALESCE(hf.total_fpts, 0::real) - COALESCE(af.total_fpts, 0::real))::numeric, 2)::real AS fpts_margin,
+        CASE
+            WHEN COALESCE(hf.total_fpts, 0::real) > COALESCE(af.total_fpts, 0::real) THEN g.home_team_id
+            WHEN COALESCE(af.total_fpts, 0::real) > COALESCE(hf.total_fpts, 0::real) THEN g.away_team_id
+            ELSE NULL
+        END AS fpts_winner_id,
+        COALESCE(hf.qb_fpts, 0::real) AS home_qb_fpts,
+        COALESCE(hf.rb_fpts, 0::real) AS home_rb_fpts,
+        COALESCE(hf.wr_fpts, 0::real) AS home_wr_fpts,
+        COALESCE(hf.te_fpts, 0::real) AS home_te_fpts,
+        COALESCE(hf.k_fpts, 0::real) AS home_k_fpts,
+        COALESCE(hf.dst_fpts, 0::real) AS home_dst_fpts,
+        COALESCE(hf.player_count, 0)::integer AS home_player_count,
+        COALESCE(af.qb_fpts, 0::real) AS away_qb_fpts,
+        COALESCE(af.rb_fpts, 0::real) AS away_rb_fpts,
+        COALESCE(af.wr_fpts, 0::real) AS away_wr_fpts,
+        COALESCE(af.te_fpts, 0::real) AS away_te_fpts,
+        COALESCE(af.k_fpts, 0::real) AS away_k_fpts,
+        COALESCE(af.dst_fpts, 0::real) AS away_dst_fpts,
+        COALESCE(af.player_count, 0)::integer AS away_player_count
+    FROM nfl.games g
+    JOIN fantasy_weeks fw
+        ON fw.season_year = g.season_year
+       AND fw.week = g.week
+    JOIN nfl.teams ht
+        ON ht.id = g.home_team_id
+    JOIN nfl.teams at
+        ON at.id = g.away_team_id
+    LEFT JOIN team_game_fpts hf
+        ON hf.game_id = g.id
+       AND hf.team_id = g.home_team_id
+    LEFT JOIN team_game_fpts af
+        ON af.game_id = g.id
+       AND af.team_id = g.away_team_id
+    WHERE g.season_type = 2
+      AND g.status = 'STATUS_FINAL'
+)
+SELECT
+    game_id,
+    season_year,
+    season_type,
+    week,
+    round_name,
+    kickoff_at,
+    status,
+    status_detail,
+    home_team_id,
+    home_abbreviation,
+    home_display_name,
+    away_team_id,
+    away_abbreviation,
+    away_display_name,
+    home_score,
+    away_score,
+    real_margin,
+    real_winner_id,
+    home_fpts,
+    away_fpts,
+    fpts_margin,
+    fpts_winner_id,
+    (real_winner_id IS DISTINCT FROM fpts_winner_id) AS is_outcome_flipped,
+    home_qb_fpts,
+    home_rb_fpts,
+    home_wr_fpts,
+    home_te_fpts,
+    home_k_fpts,
+    home_dst_fpts,
+    home_player_count,
+    away_qb_fpts,
+    away_rb_fpts,
+    away_wr_fpts,
+    away_te_fpts,
+    away_k_fpts,
+    away_dst_fpts,
+    away_player_count
+FROM game_scores;

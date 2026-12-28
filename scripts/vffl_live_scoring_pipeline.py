@@ -60,9 +60,10 @@ def main():
     year, week = resolve_target_year_week()
 
     # Tier 1: Near Real-Time Game Data (every 10 minutes during game windows)
-    # Populates vffl.matchups, vffl.matchup_rosters, and vffl.matchup_player_stats
+    # Populates vffl.matchups, vffl.matchup_rosters, vffl.matchup_player_stats, and nfl.games
     pipeline_scripts = [
         [sys.executable, "vffl_box_scores_extractor.py", year, week],
+        [sys.executable, "nfl_games_extractor.py", "--season", year, "--season-type", "2", "--week", week],
     ]
 
     print(f"--- Starting VFSN Tier 1 (Live Game-Time Scoring) Pipeline for {year} Week {week} ---")

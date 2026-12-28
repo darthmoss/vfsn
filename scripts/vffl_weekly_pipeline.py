@@ -106,10 +106,12 @@ def main():
         [sys.executable, "vffl_managers_extractor.py", year],
         [sys.executable, "vffl_players_extractor.py", year],
 
-        # Phase 3: Finalize Completed Week Global Stats & Box Scores
-        # (Captures final MNF stats, overnight stat corrections, and global free-agent pool)
+        # Phase 3: Finalize Completed Week Global Stats, Box Scores & NFL Schedule/Scores
+        # (Captures final MNF stats, overnight stat corrections, global free-agent pool,
+        #  and refreshes nfl.games / nfl.vw_standings for the full season including flex & playoff updates)
         [sys.executable, "vffl_global_stats_extractor.py", year, completed_week],
         [sys.executable, "vffl_box_scores_extractor.py", year, completed_week],
+        [sys.executable, "nfl_games_extractor.py", "--season", year],
 
         # Phase 4: Stat Dictionary Sync
         # (Registers any newly generated ESPN stat_ids in vffl.stats)
