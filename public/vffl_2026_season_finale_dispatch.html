@@ -1,0 +1,1410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VFFL 2026 Season Finale — The Final Whistle</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Oswald:wght@600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            vfflBg: '#0A0A0C',
+            vfflSurface: '#1E1E24',
+            vfflSurfaceLight: '#272730',
+            vfflRed: '#FF1E27',
+            vfflGold: '#FACC15',
+            vfflSilver: '#CBD5E1',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            display: ['Oswald', 'Barlow Condensed', 'Impact', 'sans-serif'],
+            condensed: ['Barlow Condensed', 'Oswald', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      --vffl-bg: #0A0A0C;
+      --vffl-surface: #1E1E24;
+      --vffl-red: #FF1E27;
+      --vffl-gold: #FACC15;
+      --vffl-silver: #CBD5E1;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--vffl-bg);
+      color: #F8FAFC;
+    }
+
+    body {
+      background-color: var(--vffl-bg);
+      background-image:
+        radial-gradient(circle at 12% 18%, rgba(255, 30, 39, 0.14) 0%, transparent 42%),
+        radial-gradient(circle at 88% 12%, rgba(250, 204, 21, 0.10) 0%, transparent 40%),
+        radial-gradient(circle at 50% 95%, rgba(255, 30, 39, 0.12) 0%, transparent 45%);
+      background-attachment: fixed;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Stadium Vignette Border Glow */
+    .stadium-canvas {
+      box-shadow:
+        0 0 0 1px rgba(203, 213, 225, 0.16),
+        0 25px 65px -15px rgba(0, 0, 0, 0.9),
+        0 0 50px -15px rgba(255, 30, 39, 0.22),
+        0 0 80px -25px rgba(250, 204, 21, 0.15);
+      transition: max-width 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.35s ease;
+    }
+
+    /* Sweeping Stadium Spotlights */
+    @keyframes sweepLeft {
+      0%, 100% { transform: rotate(-28deg) translateX(-10%); opacity: 0.45; }
+      50% { transform: rotate(-10deg) translateX(8%); opacity: 0.78; }
+    }
+    @keyframes sweepRight {
+      0%, 100% { transform: rotate(28deg) translateX(10%); opacity: 0.42; }
+      50% { transform: rotate(10deg) translateX(-8%); opacity: 0.75; }
+    }
+    .spotlight-left {
+      position: absolute;
+      top: -40px;
+      left: -10%;
+      width: 220px;
+      height: 460px;
+      background: linear-gradient(180deg, rgba(255, 30, 39, 0.34) 0%, rgba(250, 204, 21, 0.10) 45%, transparent 100%);
+      filter: blur(24px);
+      transform-origin: top center;
+      animation: sweepLeft 7.5s ease-in-out infinite;
+      pointer-events: none;
+    }
+    .spotlight-right {
+      position: absolute;
+      top: -40px;
+      right: -10%;
+      width: 220px;
+      height: 460px;
+      background: linear-gradient(180deg, rgba(250, 204, 21, 0.30) 0%, rgba(255, 30, 39, 0.08) 45%, transparent 100%);
+      filter: blur(24px);
+      transform-origin: top center;
+      animation: sweepRight 8.5s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    /* Shimmering Trophy Glow */
+    @keyframes trophyFloat {
+      0%, 100% { transform: translateY(0px) scale(1); filter: drop-shadow(0 0 18px rgba(250, 204, 21, 0.45)); }
+      50% { transform: translateY(-6px) scale(1.03); filter: drop-shadow(0 0 28px rgba(250, 204, 21, 0.78)); }
+    }
+    .trophy-animate {
+      animation: trophyFloat 3.6s ease-in-out infinite;
+    }
+
+    /* Animated Metallic Headline */
+    @keyframes metallicShine {
+      0% { background-position: -200% center; }
+      100% { background-position: 200% center; }
+    }
+    .metallic-headline {
+      background: linear-gradient(
+        110deg,
+        #FFFFFF 15%,
+        #CBD5E1 30%,
+        #FACC15 48%,
+        #FFFFFF 58%,
+        #CBD5E1 78%,
+        #FFFFFF 92%
+      );
+      background-size: 220% auto;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: metallicShine 5.5s linear infinite;
+    }
+
+    /* Hero Internal Floating Confetti */
+    @keyframes heroFall {
+      0% { transform: translateY(-20px) rotate(0deg); opacity: 0; }
+      12% { opacity: 0.9; }
+      88% { opacity: 0.85; }
+      100% { transform: translateY(420px) rotate(320deg); opacity: 0; }
+    }
+    .hero-confetti {
+      position: absolute;
+      top: -12px;
+      border-radius: 2px;
+      pointer-events: none;
+      animation: heroFall linear infinite;
+    }
+
+    /* Pulse Red-to-Crimson CTA */
+    @keyframes ctaPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(255, 30, 39, 0.65), 0 10px 28px -6px rgba(255, 30, 39, 0.6);
+      }
+      50% {
+        box-shadow: 0 0 0 10px rgba(255, 30, 39, 0), 0 14px 34px -4px rgba(255, 30, 39, 0.82);
+      }
+    }
+    .cta-glow-btn {
+      background: linear-gradient(135deg, #FF1E27 0%, #B91C1C 100%);
+      animation: ctaPulse 2.4s infinite;
+    }
+    .cta-glow-btn:hover {
+      background: linear-gradient(135deg, #FF3B43 0%, #DC2626 100%);
+      transform: translateY(-2px);
+    }
+
+    /* Card 2 Margin Pulse */
+    @keyframes badgePulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.45); }
+      50% { transform: scale(1.03); box-shadow: 0 0 0 7px rgba(250, 204, 21, 0); }
+    }
+    .pulse-gold-badge {
+      animation: badgePulse 2.2s ease-in-out infinite;
+    }
+
+    /* 3D Flip Card for NFL Red Zone */
+    .flip-scene {
+      perspective: 1000px;
+    }
+    .flip-card-inner {
+      position: relative;
+      width: 100%;
+      transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform-style: preserve-3d;
+    }
+    .flip-card-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+    .flip-face {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .flip-face-back {
+      position: absolute;
+      inset: 0;
+      transform: rotateY(180deg);
+    }
+
+    /* Shimmer Progress Bar for Coming Soon */
+    @keyframes barShimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .shimmer-bar {
+      background: linear-gradient(90deg, rgba(250, 204, 21, 0.25) 0%, #FACC15 50%, rgba(250, 204, 21, 0.25) 100%);
+      background-size: 200% 100%;
+      animation: barShimmer 2.8s linear infinite;
+    }
+
+    /* Rising Gold Embers for Outro */
+    @keyframes emberRise {
+      0% { transform: translateY(0px) translateX(0px); opacity: 0; }
+      20% { opacity: 0.85; }
+      80% { opacity: 0.65; }
+      100% { transform: translateY(-220px) translateX(18px); opacity: 0; }
+    }
+    .gold-ember {
+      position: absolute;
+      bottom: -8px;
+      width: 4px;
+      height: 4px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, #FEF08A 0%, #FACC15 65%, transparent 100%);
+      pointer-events: none;
+      animation: emberRise ease-in infinite;
+    }
+
+    /* Scroll reveal */
+    .reveal-on-scroll {
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity 0.65s ease, transform 0.65s ease;
+    }
+    .reveal-on-scroll.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Syntax-highlighted Code Block Styling */
+    .code-shell {
+      background: #0D1017;
+      border: 1px solid rgba(203, 213, 225, 0.16);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.65;
+    }
+    .tok-tag { color: #FF5E63; }
+    .tok-attr { color: #FACC15; }
+    .tok-val { color: #7DD3FC; }
+    .tok-comment { color: #64748B; font-style: italic; }
+
+    /* Toast */
+    #toast {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    /* Utility bar active tab */
+    .tab-active {
+      background: #FF1E27;
+      color: #FFFFFF;
+      box-shadow: 0 0 18px -2px rgba(255, 30, 39, 0.6);
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-100 antialiased">
+
+  <!-- FULL VIEWPORT CONFETTI CANNON CANVAS -->
+  <canvas id="confetti-canvas" class="fixed inset-0 w-full h-full pointer-events-none z-50"></canvas>
+
+  <!-- STICKY TOP UTILITY BAR -->
+  <header class="sticky top-0 z-40 w-full bg-[#0A0A0C]/85 backdrop-blur-xl border-b border-slate-300/15">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <!-- Left: Badge -->
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-vfflRed/15 border border-vfflRed/40 text-vfflRed font-condensed font-bold text-xs tracking-widest uppercase">
+          <span class="w-1.5 h-1.5 rounded-full bg-vfflRed animate-pulse"></span>
+          VFFL 2026 Season Finale
+        </span>
+      </div>
+
+      <!-- Center: Mode Toggle Tabs -->
+      <nav aria-label="View Modes" class="flex items-center bg-vfflSurface/90 border border-slate-300/15 rounded-xl p-1 gap-1 order-3 sm:order-2 w-full sm:w-auto justify-center">
+        <button id="tab-web" data-mode="web" class="mode-tab tab-active px-3 py-1.5 rounded-lg text-xs font-bold tracking-wide transition-all whitespace-nowrap cursor-pointer">
+          Animated Web Edition
+        </button>
+        <button id="tab-mobile" data-mode="mobile" class="mode-tab px-3 py-1.5 rounded-lg text-xs font-bold tracking-wide text-slate-300 hover:text-white transition-all whitespace-nowrap cursor-pointer">
+          Mobile Width (390px)
+        </button>
+        <button id="tab-code" data-mode="code" class="mode-tab px-3 py-1.5 rounded-lg text-xs font-bold tracking-wide text-slate-300 hover:text-white transition-all whitespace-nowrap cursor-pointer">
+          HTML Email Code
+        </button>
+      </nav>
+
+      <!-- Right: Action Buttons -->
+      <div class="flex items-center gap-2 order-2 sm:order-3">
+        <button id="btn-confetti" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-yellow-400 text-[#0A0A0C] font-bold text-xs tracking-wide hover:brightness-110 active:scale-95 transition-all shadow-lg shadow-yellow-500/20 cursor-pointer">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.8 11.3 2 22l10.7-3.79"/><path d="M4 3h.01"/><path d="M22 8h.01"/><path d="M15 2h.01"/><path d="M22 20h.01"/><path d="m22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10"/><path d="m22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11c-.11.7-.72 1.22-1.43 1.22H17"/><path d="m11 2 .33.82c.34.86-.2 1.82-1.11 1.98C9.52 4.9 9 5.52 9 6.23V7"/><path d="M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z"/></svg>
+          Fire Confetti
+        </button>
+        <button id="btn-copy-html" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-vfflSurface border border-slate-300/25 text-slate-100 font-bold text-xs tracking-wide hover:border-vfflGold hover:text-vfflGold active:scale-95 transition-all cursor-pointer">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+          Copy HTML
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN STAGE -->
+  <main class="w-full px-3 sm:px-6 py-6 sm:py-10 flex flex-col items-center">
+
+    <!-- PREVIEW MODE WRAPPER (Web / Mobile 390px) -->
+    <div id="preview-wrapper" class="w-full flex flex-col items-center">
+      <!-- Subtle Mobile Frame Label -->
+      <div id="mobile-frame-indicator" class="hidden mb-3 text-[11px] font-bold tracking-widest uppercase text-vfflSilver bg-vfflSurface/80 border border-slate-300/20 px-3 py-1 rounded-full">
+        Mobile Viewport Preview • 390px
+      </div>
+
+      <!-- EMAIL / CELEBRATION CANVAS (max-width 680px default, 390px in mobile mode) -->
+      <article id="email-canvas" class="stadium-canvas w-full max-w-[680px] bg-vfflBg rounded-2xl overflow-hidden relative">
+
+        <!-- 1. HERO SECTION -->
+        <section class="relative overflow-hidden px-5 sm:px-10 pt-10 pb-10 text-center border-b border-slate-300/15 bg-gradient-to-b from-[#161217] via-[#0E0E12] to-[#0A0A0C]">
+          <!-- Sweeping Stadium Spotlights -->
+          <div class="spotlight-left"></div>
+          <div class="spotlight-right"></div>
+
+          <!-- Internal Confetti Particle Layer -->
+          <div id="hero-confetti-layer" class="absolute inset-0 overflow-hidden pointer-events-none"></div>
+
+          <!-- Animated Golden Championship Trophy SVG -->
+          <div class="relative z-10 flex justify-center mb-5">
+            <div class="trophy-animate w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center">
+              <svg viewBox="0 0 120 120" class="w-full h-full" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="VFFL Golden Championship Trophy">
+                <defs>
+                  <linearGradient id="goldBody" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#FEF08A" />
+                    <stop offset="32%" stop-color="#FACC15" />
+                    <stop offset="68%" stop-color="#CA8A04" />
+                    <stop offset="100%" stop-color="#FEF9C3" />
+                  </linearGradient>
+                  <linearGradient id="goldRim" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#A16207" />
+                    <stop offset="50%" stop-color="#FEF08A" />
+                    <stop offset="100%" stop-color="#A16207" />
+                  </linearGradient>
+                  <linearGradient id="baseDark" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#334155" />
+                    <stop offset="100%" stop-color="#0F172A" />
+                  </linearGradient>
+                </defs>
+                <!-- Handles -->
+                <path d="M31 28 C12 28, 12 56, 36 58" fill="none" stroke="url(#goldBody)" stroke-width="6" stroke-linecap="round" />
+                <path d="M89 28 C108 28, 108 56, 84 58" fill="none" stroke="url(#goldBody)" stroke-width="6" stroke-linecap="round" />
+                <!-- Cup Body -->
+                <path d="M30 22 H90 V42 C90 66, 72 78, 60 78 C48 78, 30 66, 30 42 Z" fill="url(#goldBody)" />
+                <!-- Gloss Highlight -->
+                <path d="M39 26 H49 V43 C49 58, 55 68, 58 72 C46 70, 39 58, 39 42 Z" fill="#FFFFFF" opacity="0.28" />
+                <!-- Top Rim -->
+                <rect x="26" y="16" width="68" height="8" rx="4" fill="url(#goldRim)" />
+                <!-- Stem -->
+                <rect x="53" y="76" width="14" height="16" fill="url(#goldBody)" />
+                <rect x="44" y="88" width="32" height="6" rx="3" fill="url(#goldRim)" />
+                <!-- Pedestal Base -->
+                <rect x="34" y="94" width="52" height="16" rx="4" fill="url(#baseDark)" stroke="#FACC15" stroke-width="1.5" />
+                <rect x="44" y="99" width="32" height="6" rx="1.5" fill="url(#goldRim)" />
+                <!-- Star Emblem -->
+                <polygon points="60,34 63.2,42 71.8,42.6 65.2,48.2 67.2,56.5 60,52 52.8,56.5 54.8,48.2 48.2,42.6 56.8,42" fill="#0A0A0C" opacity="0.22" />
+              </svg>
+            </div>
+          </div>
+
+          <!-- Eyebrow Pill -->
+          <div class="relative z-10 inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-vfflRed/15 border border-vfflRed/50 text-vfflRed text-[11px] font-bold tracking-[0.18em] uppercase mb-4">
+            SEASON FINALE • OFFICIAL DISPATCH
+          </div>
+
+          <!-- Headline -->
+          <h1 class="relative z-10 font-display font-bold uppercase text-3xl sm:text-5xl leading-[1.06] tracking-tight metallic-headline mb-5">
+            🏆 The Final Whistle:<br />VFFL Champions Crowned!
+          </h1>
+
+          <!-- Exact Intro Copy -->
+          <div class="relative z-10 max-w-xl mx-auto space-y-3.5 text-sm sm:text-[15px] leading-relaxed text-slate-200 font-normal">
+            <p class="font-medium text-white">
+              The last lineup is locked. The final points are in. The confetti is falling on another drama-filled VFFL season!
+            </p>
+            <p class="text-slate-300">
+              After two championship battles that went right down to the wire, only one team in each division gets to stand atop the mountain. Congratulations to our champions, <span class="text-vfflGold font-semibold">Rhonda &amp; Lauren</span>! And hats off to everyone who made this another season of big wins, tough losses, questionable lineup decisions, and plenty of drama.
+            </p>
+          </div>
+        </section>
+
+        <!-- 2. CHAMPIONSHIP SCOREBOARD CARDS -->
+        <section class="px-4 sm:px-8 py-8 space-y-6 bg-vfflBg">
+
+          <!-- Card 1: RED DIVISION CHAMPIONSHIP -->
+          <div class="reveal-on-scroll relative rounded-2xl bg-vfflSurface border border-vfflRed/60 overflow-hidden shadow-[0_0_32px_-8px_rgba(255,30,39,0.45)]">
+            <div class="h-1.5 w-full bg-gradient-to-r from-vfflRed via-red-500 to-vfflGold"></div>
+            <div class="p-5 sm:p-6">
+              <!-- Card Header -->
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-300/15">
+                <div class="flex items-center gap-2">
+                  <span class="text-lg">🥇</span>
+                  <h2 class="font-display font-bold text-lg sm:text-xl uppercase tracking-wide text-white">
+                    Red Division Championship
+                  </h2>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-vfflGold/15 border border-vfflGold/50 text-vfflGold text-[10px] font-extrabold tracking-widest uppercase">
+                  👑 Champion Crowned
+                </span>
+              </div>
+
+              <!-- Scoreboard Matchup -->
+              <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-4 bg-[#141418] rounded-xl p-4 border border-slate-300/10">
+                <!-- Winner -->
+                <div class="flex sm:flex-col items-center sm:items-start justify-between gap-1">
+                  <div class="flex flex-col">
+                    <span class="inline-flex items-center gap-1 w-fit px-2 py-0.5 mb-1 rounded bg-vfflGold text-[#0A0A0C] text-[10px] font-black tracking-wider uppercase shadow-[0_0_12px_rgba(250,204,21,0.5)]">
+                      ★ Winner
+                    </span>
+                    <span class="font-condensed font-extrabold text-xl sm:text-2xl leading-tight text-white">
+                      Griddy in the City
+                    </span>
+                  </div>
+                  <div class="font-display font-bold text-3xl sm:text-4xl text-vfflGold tabular-nums leading-none">
+                    <span class="score-counter" data-target="171.47">0.00</span>
+                  </div>
+                </div>
+
+                <!-- VS Divider -->
+                <div class="flex items-center justify-center">
+                  <span class="px-2.5 py-1 rounded-md bg-vfflSurface border border-slate-300/15 text-[11px] font-extrabold text-vfflSilver tracking-widest">
+                    FINAL
+                  </span>
+                </div>
+
+                <!-- Runner-Up -->
+                <div class="flex sm:flex-col items-center sm:items-end justify-between gap-1 opacity-80">
+                  <div class="flex flex-col sm:items-end">
+                    <span class="text-[10px] font-bold tracking-widest uppercase text-slate-400 mb-1">
+                      Runner-Up
+                    </span>
+                    <span class="font-condensed font-bold text-lg sm:text-xl leading-tight text-slate-300 sm:text-right">
+                      Chiefin' Ain't Easy
+                    </span>
+                  </div>
+                  <div class="font-display font-bold text-2xl sm:text-3xl text-slate-400 tabular-nums leading-none">
+                    <span class="score-counter" data-target="161.27">0.00</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Animated Margin Bar -->
+              <div class="mt-4">
+                <div class="flex items-center justify-between text-[11px] font-bold tracking-wider uppercase mb-1.5">
+                  <span class="text-vfflRed">Margin of Victory</span>
+                  <span class="text-vfflGold tabular-nums">10.20 PT Spread</span>
+                </div>
+                <div class="h-2.5 w-full rounded-full bg-[#0A0A0C] overflow-hidden border border-slate-300/15">
+                  <div class="margin-bar h-full rounded-full bg-gradient-to-r from-vfflRed to-vfflGold transition-all duration-1000 ease-out" data-width="64%" style="width: 0%;"></div>
+                </div>
+              </div>
+
+              <!-- Exact Copy -->
+              <p class="mt-4 text-sm text-slate-300 leading-relaxed">
+                A heavyweight showdown, with <span class="text-white font-semibold">Griddy in the City</span> delivering <span class="text-vfflGold font-semibold tabular-nums">171.47</span> points to claim the Red Division crown. That is a championship performance worthy of the spotlight!
+              </p>
+            </div>
+          </div>
+
+          <!-- Card 2: BLACK DIVISION CHAMPIONSHIP -->
+          <div class="reveal-on-scroll relative rounded-2xl bg-vfflSurface border border-vfflGold/55 overflow-hidden shadow-[0_0_32px_-8px_rgba(250,204,21,0.32)]">
+            <div class="h-1.5 w-full bg-gradient-to-r from-vfflGold via-slate-300 to-vfflGold"></div>
+            <div class="p-5 sm:p-6">
+              <!-- Card Header -->
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-300/15">
+                <div class="flex items-center gap-2">
+                  <span class="text-lg">🥇</span>
+                  <h2 class="font-display font-bold text-lg sm:text-xl uppercase tracking-wide text-white">
+                    Black Division Championship
+                  </h2>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-vfflGold/15 border border-vfflGold/50 text-vfflGold text-[10px] font-extrabold tracking-widest uppercase">
+                  👑 Champion Crowned
+                </span>
+              </div>
+
+              <!-- Scoreboard Matchup -->
+              <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-4 bg-[#141418] rounded-xl p-4 border border-slate-300/10">
+                <!-- Winner -->
+                <div class="flex sm:flex-col items-center sm:items-start justify-between gap-1">
+                  <div class="flex flex-col">
+                    <span class="inline-flex items-center gap-1 w-fit px-2 py-0.5 mb-1 rounded bg-vfflGold text-[#0A0A0C] text-[10px] font-black tracking-wider uppercase shadow-[0_0_12px_rgba(250,204,21,0.5)]">
+                      ★ Winner
+                    </span>
+                    <span class="font-condensed font-extrabold text-xl sm:text-[22px] leading-tight text-white">
+                      Sunday Scaries and Chardonnay
+                    </span>
+                  </div>
+                  <div class="font-display font-bold text-3xl sm:text-4xl text-vfflGold tabular-nums leading-none">
+                    <span class="score-counter" data-target="156.52">0.00</span>
+                  </div>
+                </div>
+
+                <!-- VS Divider -->
+                <div class="flex items-center justify-center">
+                  <span class="px-2.5 py-1 rounded-md bg-vfflSurface border border-slate-300/15 text-[11px] font-extrabold text-vfflSilver tracking-widest">
+                    FINAL
+                  </span>
+                </div>
+
+                <!-- Runner-Up -->
+                <div class="flex sm:flex-col items-center sm:items-end justify-between gap-1 opacity-80">
+                  <div class="flex flex-col sm:items-end">
+                    <span class="text-[10px] font-bold tracking-widest uppercase text-slate-400 mb-1">
+                      Runner-Up
+                    </span>
+                    <span class="font-condensed font-bold text-lg sm:text-xl leading-tight text-slate-300 sm:text-right">
+                      The Kobayashi Maru
+                    </span>
+                  </div>
+                  <div class="font-display font-bold text-2xl sm:text-3xl text-slate-400 tabular-nums leading-none">
+                    <span class="score-counter" data-target="153.15">0.00</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Animated Pulse Margin Badge -->
+              <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+                <span class="pulse-gold-badge inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-vfflGold/15 border border-vfflGold/60 text-vfflGold font-condensed font-extrabold text-xs tracking-widest uppercase tabular-nums">
+                  ⚡ 3.37 PT MARGIN
+                </span>
+                <span class="text-[11px] font-semibold uppercase tracking-widest text-vfflSilver">
+                  Down to the Wire
+                </span>
+              </div>
+
+              <!-- Exact Copy -->
+              <p class="mt-3.5 text-sm text-slate-300 leading-relaxed">
+                A margin of just <span class="text-vfflGold font-semibold tabular-nums">3.37</span> points separated glory from heartbreak. Every point mattered, and <span class="text-white font-semibold">Sunday Scaries and Chardonnay</span> survived the final showdown to take the Black Division title!
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. WEEKLY RECAP CTA BANNER -->
+        <section class="reveal-on-scroll px-4 sm:px-8 pb-8">
+          <div class="rounded-2xl bg-gradient-to-br from-[#231215] via-vfflSurface to-[#16161C] border border-vfflRed/45 p-6 sm:p-7 text-center relative overflow-hidden">
+            <p class="text-[11px] font-bold tracking-[0.2em] uppercase text-vfflRed mb-1.5">
+              Audio &amp; Written Breakdown
+            </p>
+            <h2 class="font-display font-bold text-2xl sm:text-3xl uppercase tracking-wide text-white mb-5">
+              Relive the season's final chapter
+            </h2>
+            <a href="#weekly-recap" id="recap-cta-link" class="cta-glow-btn inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-white font-extrabold text-sm sm:text-[15px] tracking-wide transition-all">
+              🎙️ Listen to / Read the VFFL Weekly Recap
+            </a>
+            <p class="mt-3 text-[11px] text-slate-400">
+              Official VFFL Weekly Recap link placeholder (<code class="text-slate-300">#weekly-recap</code>)
+            </p>
+          </div>
+        </section>
+
+        <!-- 4. THE VFFL LEGACY: NEW FEATURES -->
+        <section class="reveal-on-scroll px-4 sm:px-8 py-8 border-t border-slate-300/12 bg-[#0E0E12]">
+          <div class="mb-6">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="text-xl">🏛️</span>
+              <h2 class="font-display font-bold text-2xl uppercase tracking-wide text-white">
+                The VFFL Legacy: New Features
+              </h2>
+            </div>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              The season may be over, but the record books are just getting started. Here are the new ways to revisit the highlights, heartbreaks, and history:
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+            <!-- Card 1: NFL Red Zone (Interactive 3D Flip) -->
+            <div class="flip-scene">
+              <div id="redzone-flip-inner" class="flip-card-inner min-h-[235px]">
+                <!-- Front Face -->
+                <div class="flip-face h-full rounded-xl bg-vfflSurface border border-slate-300/15 border-t-2 border-t-vfflRed p-5 flex flex-col justify-between hover:-translate-y-1 transition-transform shadow-lg">
+                  <div>
+                    <div class="flex items-center justify-between gap-2 mb-2.5">
+                      <h3 class="font-condensed font-extrabold text-lg uppercase tracking-wide text-white">
+                        NFL Red Zone
+                      </h3>
+                      <button type="button" data-flip="redzone" class="flip-trigger px-2.5 py-1 rounded-md bg-vfflRed/15 border border-vfflRed/50 text-vfflRed hover:bg-vfflRed hover:text-white text-[10px] font-extrabold tracking-widest uppercase transition-colors cursor-pointer">
+                        ↻ 3D Flip
+                      </button>
+                    </div>
+                    <p class="text-xs sm:text-[13px] text-slate-300 leading-relaxed">
+                      Ever wonder what the outcome of a real NFL game would have been if fantasy points decided the winner? NFL Red Zone keeps you up to date on real-world scores and lets you flip the script—literally—to see how those games would have played out under fantasy rules instead.
+                    </p>
+                  </div>
+                  <div class="mt-4 pt-3 border-t border-slate-300/10 flex items-center justify-between text-[10px] font-bold tracking-widest uppercase">
+                    <span class="text-vfflSilver">Current View: Real NFL Score View</span>
+                    <span class="text-vfflGold">Tap Flip</span>
+                  </div>
+                </div>
+
+                <!-- Back Face -->
+                <div class="flip-face flip-face-back rounded-xl bg-gradient-to-br from-[#211A0A] via-vfflSurface to-[#1E1E24] border border-vfflGold/60 border-t-2 border-t-vfflGold p-5 flex flex-col justify-between shadow-xl">
+                  <div>
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                      <span class="inline-flex items-center gap-1 text-vfflGold font-condensed font-extrabold text-lg uppercase tracking-wide">
+                        ⚡ Fantasy Rules View
+                      </span>
+                      <button type="button" data-flip="redzone" class="flip-trigger px-2.5 py-1 rounded-md bg-vfflGold/20 border border-vfflGold/60 text-vfflGold hover:bg-vfflGold hover:text-[#0A0A0C] text-[10px] font-extrabold tracking-widest uppercase transition-colors cursor-pointer">
+                        ↺ Flip Back
+                      </button>
+                    </div>
+                    <div class="rounded-lg bg-[#0A0A0C]/80 border border-slate-300/15 p-3 space-y-2 text-[11px]">
+                      <div class="flex items-center justify-between text-slate-400 font-bold uppercase tracking-wider">
+                        <span>Matchup Lens</span>
+                        <span class="text-vfflGold">Fantasy Scoring</span>
+                      </div>
+                      <div class="grid grid-cols-6 gap-1 text-center font-condensed font-bold text-slate-200 pt-1">
+                        <span class="bg-vfflSurface rounded py-1">QB</span>
+                        <span class="bg-vfflSurface rounded py-1">RB</span>
+                        <span class="bg-vfflSurface rounded py-1">WR</span>
+                        <span class="bg-vfflSurface rounded py-1">TE</span>
+                        <span class="bg-vfflSurface rounded py-1">D/ST</span>
+                        <span class="bg-vfflSurface rounded py-1">K</span>
+                      </div>
+                      <p class="text-[11px] text-slate-300 pt-1 leading-snug">
+                        Compare real-world NFL game outcomes head-to-head against fantasy point totals by position.
+                      </p>
+                    </div>
+                  </div>
+                  <div class="mt-3 text-[10px] font-bold tracking-widest uppercase text-vfflGold">
+                    Interactive Concept Preview
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 2: Hall of Fame — Players & Lineup Records -->
+            <div class="rounded-xl bg-vfflSurface border border-slate-300/15 border-t-2 border-t-vfflGold p-5 flex flex-col justify-between hover:-translate-y-1 transition-transform shadow-lg">
+              <div>
+                <h3 class="font-condensed font-extrabold text-lg uppercase tracking-wide text-white mb-2.5">
+                  Hall of Fame — Players &amp; Lineup Records
+                </h3>
+                <p class="text-xs sm:text-[13px] text-slate-300 leading-relaxed">
+                  The standout individual performances and legendary lineups now have a place in the record books. See the records held by players and lineups.
+                </p>
+              </div>
+              <div class="mt-4 pt-3 border-t border-slate-300/10 text-[10px] font-bold tracking-widest uppercase text-vfflGold">
+                Record Books Live
+              </div>
+            </div>
+
+            <!-- Card 3: Hall of Fame — Streaks & Milestones -->
+            <div class="rounded-xl bg-vfflSurface border border-slate-300/15 border-t-2 border-t-vfflRed p-5 flex flex-col justify-between hover:-translate-y-1 transition-transform shadow-lg">
+              <div>
+                <h3 class="font-condensed font-extrabold text-lg uppercase tracking-wide text-white mb-2.5">
+                  Hall of Fame — Streaks &amp; Milestones
+                </h3>
+                <p class="text-xs sm:text-[13px] text-slate-300 leading-relaxed">
+                  Sometimes it pays to stick around longer. Sometimes it just hurts. Either way, the streaks and milestones are part of VFFL history.
+                </p>
+              </div>
+              <div class="mt-4 pt-3 border-t border-slate-300/10 text-[10px] font-bold tracking-widest uppercase text-vfflSilver">
+                VFFL History Vault
+              </div>
+            </div>
+
+            <!-- Card 4: Hall of Fame — Weekly Props -->
+            <div class="rounded-xl bg-vfflSurface border border-slate-300/15 border-t-2 border-t-vfflGold p-5 flex flex-col justify-between hover:-translate-y-1 transition-transform shadow-lg">
+              <div>
+                <h3 class="font-condensed font-extrabold text-lg uppercase tracking-wide text-white mb-2.5">
+                  Hall of Fame — Weekly Props
+                </h3>
+                <p class="text-xs sm:text-[13px] text-slate-300 leading-relaxed">
+                  Who keeps collecting all those weekly props? The Hall of Fame has the receipts.
+                </p>
+              </div>
+              <div class="mt-4 pt-3 border-t border-slate-300/10 text-[10px] font-bold tracking-widest uppercase text-vfflGold">
+                Full Receipts Archived
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- 5. COMING SOON: THE NEXT CHAPTER -->
+        <section class="reveal-on-scroll px-4 sm:px-8 py-8 border-t border-slate-300/12 bg-vfflBg">
+          <div class="mb-5">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="text-xl">🔮</span>
+              <h2 class="font-display font-bold text-2xl uppercase tracking-wide text-white">
+                Coming Soon: The Next Chapter
+              </h2>
+            </div>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              The final scores are official, but there is more on the horizon:
+            </p>
+          </div>
+
+          <div class="space-y-3.5">
+            <!-- Teaser 1 -->
+            <div class="rounded-xl bg-vfflSurface border border-slate-300/15 p-4 sm:p-5">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <h3 class="font-condensed font-extrabold text-lg uppercase tracking-wide text-white">
+                  Hall of Fame — All-Pro
+                </h3>
+                <span class="px-2.5 py-0.5 rounded-full bg-vfflGold/15 border border-vfflGold/45 text-vfflGold text-[10px] font-extrabold tracking-widest uppercase">
+                  Coming Soon
+                </span>
+              </div>
+              <p class="text-xs sm:text-[13px] text-slate-300 mb-3">
+                Find out who made the 1st and 2nd All-Pro teams.
+              </p>
+              <div class="h-1.5 w-full rounded-full bg-[#0A0A0C] overflow-hidden">
+                <div class="shimmer-bar h-full rounded-full w-4/5"></div>
+              </div>
+            </div>
+
+            <!-- Teaser 2 -->
+            <div class="rounded-xl bg-vfflSurface border border-slate-300/15 p-4 sm:p-5">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <h3 class="font-condensed font-extrabold text-lg uppercase tracking-wide text-white">
+                  Hall of Fame — Front Office Records
+                </h3>
+                <span class="px-2.5 py-0.5 rounded-full bg-vfflGold/15 border border-vfflGold/45 text-vfflGold text-[10px] font-extrabold tracking-widest uppercase">
+                  Coming Soon
+                </span>
+              </div>
+              <p class="text-xs sm:text-[13px] text-slate-300 mb-3">
+                No team can be successful without a solid front office strategy. Time to see how those decisions stack up.
+              </p>
+              <div class="h-1.5 w-full rounded-full bg-[#0A0A0C] overflow-hidden">
+                <div class="shimmer-bar h-full rounded-full w-2/3"></div>
+              </div>
+            </div>
+
+            <!-- Teaser 3 -->
+            <div class="rounded-xl bg-vfflSurface border border-slate-300/15 p-4 sm:p-5">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <h3 class="font-condensed font-extrabold text-lg uppercase tracking-wide text-white">
+                  Draft Recap
+                </h3>
+                <span class="px-2.5 py-0.5 rounded-full bg-vfflGold/15 border border-vfflGold/45 text-vfflGold text-[10px] font-extrabold tracking-widest uppercase">
+                  Coming Soon
+                </span>
+              </div>
+              <p class="text-xs sm:text-[13px] text-slate-300 mb-3">
+                A post-season look back at the draft, complete with grades. Who nailed it, and who will be defending their picks all offseason?
+              </p>
+              <div class="h-1.5 w-full rounded-full bg-[#0A0A0C] overflow-hidden">
+                <div class="shimmer-bar h-full rounded-full w-1/2"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. LEAGUE BUSINESS: WEEK 16 CORRECTION & WINNINGS -->
+        <section class="reveal-on-scroll px-4 sm:px-8 pb-8">
+          <div class="rounded-xl bg-[#1A1610] border border-amber-500/30 border-l-4 border-l-vfflGold p-5 sm:p-6">
+            <h2 class="font-display font-bold text-lg sm:text-xl uppercase tracking-wide text-vfflGold mb-2.5">
+              💰 League Business: Week 16 Correction &amp; Winnings
+            </h2>
+            <p class="text-sm text-slate-200 font-medium mb-2.5">
+              One final piece of housekeeping before the season officially goes into the books:
+            </p>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              There is an error in the Week 16 weekly props for Overachiever (highest margin to projection). The actual value equals the projection for everyone. This affected Week 16 only. Once that is corrected, I will be able to start distributing winnings.
+            </p>
+          </div>
+        </section>
+
+        <!-- 7. THAT'S A WRAP! GRAND FINALE BANNER -->
+        <section class="reveal-on-scroll relative overflow-hidden px-5 sm:px-10 py-10 text-center border-t border-slate-300/15 bg-gradient-to-b from-[#0A0A0C] via-[#151216] to-[#0A0A0C]">
+          <!-- Rising Gold Embers Layer -->
+          <div id="embers-layer" class="absolute inset-0 overflow-hidden pointer-events-none"></div>
+
+          <div class="relative z-10 max-w-xl mx-auto">
+            <h2 class="font-display font-bold text-3xl uppercase tracking-wide text-white mb-4">
+              🎤 That's a Wrap!
+            </h2>
+            <div class="space-y-3.5 text-sm sm:text-[15px] text-slate-300 leading-relaxed">
+              <p>
+                To our champions: enjoy the bragging rights. To our runners-up: a few points can haunt an entire offseason. And to everyone in the VFFL: thanks for another season of competition, trash talk, and memories.
+              </p>
+              <p>
+                The trophies have been claimed. The record books are waiting. And somewhere, someone is already thinking about next year's draft.
+              </p>
+              <p class="text-vfflGold font-semibold">
+                Until next season—thanks for playing, and may your lineup decisions always look better in hindsight!
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- FOOTER BAR -->
+        <footer class="px-5 py-4 bg-[#070709] border-t border-slate-300/15 text-center">
+          <p class="text-[11px] font-bold tracking-[0.22em] uppercase text-vfflSilver">
+            VICTRA FANTASY FOOTBALL LEAGUE • VFSN
+          </p>
+        </footer>
+      </article>
+    </div>
+
+    <!-- HTML EMAIL CODE VIEW -->
+    <section id="code-view-wrapper" class="hidden w-full max-w-5xl mx-auto">
+      <div class="rounded-2xl bg-vfflSurface border border-slate-300/20 overflow-hidden shadow-2xl">
+        <div class="px-4 sm:px-6 py-3.5 bg-[#141418] border-b border-slate-300/15 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-display font-bold text-lg uppercase tracking-wide text-white">
+              Production HTML Email Code
+            </h2>
+            <p class="text-xs text-slate-400">
+              Table-based, inline-styled HTML with Apple Mail <code class="text-vfflGold">@keyframes</code> progressive enhancements, Outlook solid-color button fallbacks, and clean <code class="text-vfflGold">[IMAGE_URL]</code> / <code class="text-vfflGold">[RECAP_URL]</code> placeholders.
+            </p>
+          </div>
+          <button id="btn-copy-html-panel" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-vfflRed text-white font-bold text-xs tracking-wide hover:bg-red-500 active:scale-95 transition-all cursor-pointer">
+            Copy HTML
+          </button>
+        </div>
+        <div class="code-shell p-4 sm:p-6 overflow-x-auto max-h-[72vh] overflow-y-auto">
+          <pre id="highlighted-email-code" class="whitespace-pre text-slate-200"></pre>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 opacity-0 translate-y-3 pointer-events-none px-4 py-2.5 rounded-xl bg-vfflSurface border border-vfflGold/60 text-white text-xs font-bold shadow-2xl flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-vfflGold"></span>
+    <span id="toast-msg">Copied to clipboard!</span>
+  </div>
+
+  <!-- RAW PRODUCTION EMAIL TEMPLATE STORED IN TEXTAREA FOR SAFE COPY -->
+  <textarea id="raw-email-html" class="hidden" aria-hidden="true" readonly></textarea>
+
+  <script>
+    // =========================================================================
+    // 1. PRODUCTION TABLE-BASED HTML EMAIL SOURCE
+    // =========================================================================
+    const productionEmailHTML = `<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <title>The Final Whistle: VFFL Champions Crowned!</title>
+  <!-- Progressive CSS Enhancements (Supported in Apple Mail, iOS Mail, Hey) -->
+  <style type="text/css">
+    body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+    table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+    img { -ms-interpolation-mode: bicubic; border: 0; height: auto; line-height: 100%; outline: none; text-decoration: none; }
+    body { margin: 0 !important; padding: 0 !important; width: 100% !important; background-color: #0A0A0C; }
+
+    @keyframes trophyGlow {
+      0%, 100% { opacity: 0.92; transform: translateY(0px); }
+      50% { opacity: 1; transform: translateY(-4px); }
+    }
+    @keyframes pulseBorder {
+      0%, 100% { border-color: #FF1E27; }
+      50% { border-color: #FACC15; }
+    }
+    @keyframes shimmerTitle {
+      0% { background-position: -200% center; }
+      100% { background-position: 200% center; }
+    }
+    @media screen and (-webkit-min-device-pixel-ratio: 0) {
+      .vffl-trophy-anim { animation: trophyGlow 3.2s ease-in-out infinite; }
+      .vffl-pulse-card { animation: pulseBorder 3.5s ease-in-out infinite; }
+      .vffl-shine-text {
+        background: linear-gradient(90deg, #FFFFFF 15%, #FACC15 50%, #FFFFFF 85%);
+        background-size: 200% auto;
+        -webkit-background-clip: text;
+        color: transparent !important;
+        animation: shimmerTitle 5s linear infinite;
+      }
+    }
+    @media only screen and (max-width: 600px) {
+      .email-container { width: 100% !important; }
+      .stack-col { display: block !important; width: 100% !important; max-width: 100% !important; }
+      .mobile-pad { padding-left: 16px !important; padding-right: 16px !important; }
+    }
+  </style>
+</head>
+<body style="margin:0; padding:0; background-color:#0A0A0C; font-family:Inter, Arial, Helvetica, sans-serif; color:#F8FAFC;">
+  <!-- Preheader -->
+  <div style="display:none; max-height:0; overflow:hidden; opacity:0;">
+    The last lineup is locked. Congratulations to our 2026 VFFL champions, Rhonda &amp; Lauren!
+  </div>
+
+  <!-- Outer Wrapper -->
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#0A0A0C;">
+    <tr>
+      <td align="center" style="padding:24px 12px;">
+
+        <!-- Main 640px Container -->
+        <table role="presentation" class="email-container" width="640" cellpadding="0" cellspacing="0" border="0" style="max-width:640px; width:100%; background-color:#0A0A0C; border:1px solid #2A2A35; border-radius:16px; overflow:hidden;">
+
+          <!-- 1. HERO SECTION -->
+          <tr>
+            <td class="mobile-pad" align="center" style="background-color:#121015; padding:40px 32px 32px 32px; border-bottom:1px solid #2A2A35;">
+              <!-- Trophy / Logo Image Placeholder -->
+              <img class="vffl-trophy-anim" src="[IMAGE_URL]" alt="VFFL Championship Trophy" width="96" style="display:block; margin:0 auto 18px auto; width:96px; max-width:100%; border-radius:12px;" />
+
+              <!-- Eyebrow Pill -->
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto 14px auto;">
+                <tr>
+                  <td style="background-color:#2A1014; border:1px solid #FF1E27; border-radius:999px; padding:6px 14px; font-size:11px; font-weight:700; letter-spacing:2px; color:#FF1E27; text-transform:uppercase;">
+                    SEASON FINALE &bull; OFFICIAL DISPATCH
+                  </td>
+                </tr>
+              </table>
+
+              <h1 class="vffl-shine-text" style="margin:0 0 18px 0; font-size:32px; line-height:1.15; font-weight:800; text-transform:uppercase; color:#FFFFFF; letter-spacing:0.5px;">
+                &#127942; THE FINAL WHISTLE: VFFL CHAMPIONS CROWNED!
+              </h1>
+
+              <p style="margin:0 0 14px 0; font-size:15px; line-height:1.6; color:#FFFFFF; font-weight:600;">
+                The last lineup is locked. The final points are in. The confetti is falling on another drama-filled VFFL season!
+              </p>
+              <p style="margin:0; font-size:14px; line-height:1.65; color:#CBD5E1;">
+                After two championship battles that went right down to the wire, only one team in each division gets to stand atop the mountain. Congratulations to our champions, <strong style="color:#FACC15;">Rhonda &amp; Lauren</strong>! And hats off to everyone who made this another season of big wins, tough losses, questionable lineup decisions, and plenty of drama.
+              </p>
+            </td>
+          </tr>
+
+          <!-- 2. RED DIVISION CHAMPIONSHIP -->
+          <tr>
+            <td class="mobile-pad" style="padding:28px 28px 12px 28px;">
+              <table role="presentation" class="vffl-pulse-card" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#1E1E24; border:1px solid #FF1E27; border-top:4px solid #FF1E27; border-radius:12px;">
+                <tr>
+                  <td style="padding:22px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:14px; border-bottom:1px solid #32323E; padding-bottom:10px;">
+                      <tr>
+                        <td style="font-size:18px; font-weight:800; color:#FFFFFF; text-transform:uppercase;">
+                          &#129351; Red Division Championship
+                        </td>
+                        <td align="right" style="font-size:10px; font-weight:800; color:#FACC15; letter-spacing:1.2px; text-transform:uppercase;">
+                          CHAMPION
+                        </td>
+                      </tr>
+                    </table>
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#141418; border-radius:8px; margin-bottom:14px;">
+                      <tr>
+                        <td class="stack-col" style="padding:14px; width:50%; vertical-align:top;">
+                          <div style="font-size:10px; font-weight:800; color:#0A0A0C; background-color:#FACC15; display:inline-block; padding:2px 6px; border-radius:4px; text-transform:uppercase; margin-bottom:6px;">WINNER</div>
+                          <div style="font-size:16px; font-weight:800; color:#FFFFFF;">Griddy in the City</div>
+                          <div style="font-size:28px; font-weight:800; color:#FACC15;">171.47</div>
+                        </td>
+                        <td class="stack-col" align="right" style="padding:14px; width:50%; vertical-align:top;">
+                          <div style="font-size:10px; font-weight:700; color:#94A3B8; text-transform:uppercase; margin-bottom:6px;">RUNNER-UP</div>
+                          <div style="font-size:15px; font-weight:700; color:#CBD5E1;">Chiefin' Ain't Easy</div>
+                          <div style="font-size:24px; font-weight:700; color:#94A3B8;">161.27</div>
+                        </td>
+                      </tr>
+                    </table>
+                    <p style="margin:0; font-size:14px; line-height:1.6; color:#CBD5E1;">
+                      A heavyweight showdown, with <strong style="color:#FFFFFF;">Griddy in the City</strong> delivering <strong style="color:#FACC15;">171.47</strong> points to claim the Red Division crown. That is a championship performance worthy of the spotlight!
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- 3. BLACK DIVISION CHAMPIONSHIP -->
+          <tr>
+            <td class="mobile-pad" style="padding:12px 28px 24px 28px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#1E1E24; border:1px solid #FACC15; border-top:4px solid #FACC15; border-radius:12px;">
+                <tr>
+                  <td style="padding:22px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:14px; border-bottom:1px solid #32323E; padding-bottom:10px;">
+                      <tr>
+                        <td style="font-size:18px; font-weight:800; color:#FFFFFF; text-transform:uppercase;">
+                          &#129351; Black Division Championship
+                        </td>
+                        <td align="right" style="font-size:10px; font-weight:800; color:#FACC15; letter-spacing:1.2px; text-transform:uppercase;">
+                          3.37 PT MARGIN
+                        </td>
+                      </tr>
+                    </table>
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#141418; border-radius:8px; margin-bottom:14px;">
+                      <tr>
+                        <td class="stack-col" style="padding:14px; width:50%; vertical-align:top;">
+                          <div style="font-size:10px; font-weight:800; color:#0A0A0C; background-color:#FACC15; display:inline-block; padding:2px 6px; border-radius:4px; text-transform:uppercase; margin-bottom:6px;">WINNER</div>
+                          <div style="font-size:16px; font-weight:800; color:#FFFFFF;">Sunday Scaries and Chardonnay</div>
+                          <div style="font-size:28px; font-weight:800; color:#FACC15;">156.52</div>
+                        </td>
+                        <td class="stack-col" align="right" style="padding:14px; width:50%; vertical-align:top;">
+                          <div style="font-size:10px; font-weight:700; color:#94A3B8; text-transform:uppercase; margin-bottom:6px;">RUNNER-UP</div>
+                          <div style="font-size:15px; font-weight:700; color:#CBD5E1;">The Kobayashi Maru</div>
+                          <div style="font-size:24px; font-weight:700; color:#94A3B8;">153.15</div>
+                        </td>
+                      </tr>
+                    </table>
+                    <p style="margin:0; font-size:14px; line-height:1.6; color:#CBD5E1;">
+                      A margin of just <strong style="color:#FACC15;">3.37</strong> points separated glory from heartbreak. Every point mattered, and <strong style="color:#FFFFFF;">Sunday Scaries and Chardonnay</strong> survived the final showdown to take the Black Division title!
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- 4. WEEKLY RECAP CTA (With Solid-Color Outlook Fallback) -->
+          <tr>
+            <td class="mobile-pad" align="center" style="padding:0 28px 28px 28px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#1E1E24; border:1px solid #FF1E27; border-radius:12px;">
+                <tr>
+                  <td align="center" style="padding:26px 20px;">
+                    <div style="font-size:18px; font-weight:800; color:#FFFFFF; text-transform:uppercase; margin-bottom:16px;">
+                      Relive the season's final chapter
+                    </div>
+                    <!-- Bulletproof Button (Outlook Solid Fallback) -->
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td align="center" bgcolor="#FF1E27" style="border-radius:8px; background-color:#FF1E27;">
+                          <a href="[RECAP_URL]" target="_blank" style="display:inline-block; padding:14px 26px; font-size:14px; font-weight:800; color:#FFFFFF; text-decoration:none; border-radius:8px; background-color:#FF1E27;">
+                            &#127897;&#65039; Listen to / Read the VFFL Weekly Recap
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- 5. THE VFFL LEGACY: NEW FEATURES -->
+          <tr>
+            <td class="mobile-pad" style="padding:28px; background-color:#0F0F14; border-top:1px solid #2A2A35;">
+              <h2 style="margin:0 0 8px 0; font-size:20px; font-weight:800; color:#FFFFFF; text-transform:uppercase;">
+                &#127963;&#65039; The VFFL Legacy: New Features
+              </h2>
+              <p style="margin:0 0 18px 0; font-size:14px; line-height:1.6; color:#CBD5E1;">
+                The season may be over, but the record books are just getting started. Here are the new ways to revisit the highlights, heartbreaks, and history:
+              </p>
+
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="background-color:#1E1E24; border-left:3px solid #FF1E27; border-radius:8px; padding:14px 16px;">
+                    <div style="font-size:14px; font-weight:800; color:#FFFFFF; margin-bottom:4px;">NFL Red Zone</div>
+                    <div style="font-size:13px; line-height:1.55; color:#CBD5E1;">Ever wonder what the outcome of a real NFL game would have been if fantasy points decided the winner? NFL Red Zone keeps you up to date on real-world scores and lets you flip the script&mdash;literally&mdash;to see how those games would have played out under fantasy rules instead.</div>
+                  </td>
+                </tr>
+                <tr><td height="10" style="font-size:1px; line-height:1px;">&nbsp;</td></tr>
+                <tr>
+                  <td style="background-color:#1E1E24; border-left:3px solid #FACC15; border-radius:8px; padding:14px 16px;">
+                    <div style="font-size:14px; font-weight:800; color:#FFFFFF; margin-bottom:4px;">Hall of Fame &mdash; Players &amp; Lineup Records</div>
+                    <div style="font-size:13px; line-height:1.55; color:#CBD5E1;">The standout individual performances and legendary lineups now have a place in the record books. See the records held by players and lineups.</div>
+                  </td>
+                </tr>
+                <tr><td height="10" style="font-size:1px; line-height:1px;">&nbsp;</td></tr>
+                <tr>
+                  <td style="background-color:#1E1E24; border-left:3px solid #FF1E27; border-radius:8px; padding:14px 16px;">
+                    <div style="font-size:14px; font-weight:800; color:#FFFFFF; margin-bottom:4px;">Hall of Fame &mdash; Streaks &amp; Milestones</div>
+                    <div style="font-size:13px; line-height:1.55; color:#CBD5E1;">Sometimes it pays to stick around longer. Sometimes it just hurts. Either way, the streaks and milestones are part of VFFL history.</div>
+                  </td>
+                </tr>
+                <tr><td height="10" style="font-size:1px; line-height:1px;">&nbsp;</td></tr>
+                <tr>
+                  <td style="background-color:#1E1E24; border-left:3px solid #FACC15; border-radius:8px; padding:14px 16px;">
+                    <div style="font-size:14px; font-weight:800; color:#FFFFFF; margin-bottom:4px;">Hall of Fame &mdash; Weekly Props</div>
+                    <div style="font-size:13px; line-height:1.55; color:#CBD5E1;">Who keeps collecting all those weekly props? The Hall of Fame has the receipts.</div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- 6. COMING SOON -->
+          <tr>
+            <td class="mobile-pad" style="padding:28px; border-top:1px solid #2A2A35;">
+              <h2 style="margin:0 0 8px 0; font-size:20px; font-weight:800; color:#FFFFFF; text-transform:uppercase;">
+                &#128302; Coming Soon: The Next Chapter
+              </h2>
+              <p style="margin:0 0 16px 0; font-size:14px; line-height:1.6; color:#CBD5E1;">
+                The final scores are official, but there is more on the horizon:
+              </p>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:13px; line-height:1.6; color:#CBD5E1;">
+                <tr>
+                  <td style="padding:8px 0; border-bottom:1px solid #24242E;"><strong style="color:#FACC15;">Hall of Fame &mdash; All-Pro:</strong> Find out who made the 1st and 2nd All-Pro teams.</td>
+                </tr>
+                <tr>
+                  <td style="padding:8px 0; border-bottom:1px solid #24242E;"><strong style="color:#FACC15;">Hall of Fame &mdash; Front Office Records:</strong> No team can be successful without a solid front office strategy. Time to see how those decisions stack up.</td>
+                </tr>
+                <tr>
+                  <td style="padding:8px 0;"><strong style="color:#FACC15;">Draft Recap:</strong> A post-season look back at the draft, complete with grades. Who nailed it, and who will be defending their picks all offseason?</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- 7. LEAGUE BUSINESS -->
+          <tr>
+            <td class="mobile-pad" style="padding:0 28px 28px 28px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#1A1610; border:1px solid #854D0E; border-left:4px solid #FACC15; border-radius:8px;">
+                <tr>
+                  <td style="padding:18px 20px;">
+                    <div style="font-size:16px; font-weight:800; color:#FACC15; text-transform:uppercase; margin-bottom:8px;">
+                      &#128176; League Business: Week 16 Correction &amp; Winnings
+                    </div>
+                    <p style="margin:0 0 8px 0; font-size:13px; color:#FFFFFF; font-weight:600;">
+                      One final piece of housekeeping before the season officially goes into the books:
+                    </p>
+                    <p style="margin:0; font-size:13px; line-height:1.6; color:#CBD5E1;">
+                      There is an error in the Week 16 weekly props for Overachiever (highest margin to projection). The actual value equals the projection for everyone. This affected Week 16 only. Once that is corrected, I will be able to start distributing winnings.
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- 8. THAT'S A WRAP -->
+          <tr>
+            <td class="mobile-pad" align="center" style="padding:32px 28px; background-color:#121015; border-top:1px solid #2A2A35;">
+              <h2 style="margin:0 0 14px 0; font-size:24px; font-weight:800; color:#FFFFFF; text-transform:uppercase;">
+                &#127908; That's a Wrap!
+              </h2>
+              <p style="margin:0 0 12px 0; font-size:14px; line-height:1.65; color:#CBD5E1;">
+                To our champions: enjoy the bragging rights. To our runners-up: a few points can haunt an entire offseason. And to everyone in the VFFL: thanks for another season of competition, trash talk, and memories.
+              </p>
+              <p style="margin:0 0 12px 0; font-size:14px; line-height:1.65; color:#CBD5E1;">
+                The trophies have been claimed. The record books are waiting. And somewhere, someone is already thinking about next year's draft.
+              </p>
+              <p style="margin:0; font-size:14px; line-height:1.65; color:#FACC15; font-weight:700;">
+                Until next season&mdash;thanks for playing, and may your lineup decisions always look better in hindsight!
+              </p>
+            </td>
+          </tr>
+
+          <!-- FOOTER -->
+          <tr>
+            <td align="center" style="padding:16px; background-color:#070709; border-top:1px solid #2A2A35; font-size:11px; font-weight:700; letter-spacing:2px; color:#CBD5E1; text-transform:uppercase;">
+              VICTRA FANTASY FOOTBALL LEAGUE &bull; VFSN
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+    // Store raw HTML and render syntax-highlighted version
+    document.getElementById('raw-email-html').value = productionEmailHTML;
+
+    function highlightHTML(src) {
+      const escaped = src
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      return escaped
+        .replace(/(&lt;!--[\s\S]*?--&gt;)/g, '<span class="tok-comment">$1</span>')
+        .replace(/(&lt;\/?[a-zA-Z0-9\-]+)/g, '<span class="tok-tag">$1</span>')
+        .replace(/(\s[a-zA-Z\-:]+)=(".*?")/g, ' <span class="tok-attr">$1</span>=<span class="tok-val">$2</span>');
+    }
+    document.getElementById('highlighted-email-code').innerHTML = highlightHTML(productionEmailHTML);
+
+    // =========================================================================
+    // 2. CONFETTI CANNON ENGINE (Gold + Stadium Red + Silver)
+    // =========================================================================
+    const confettiCanvas = document.getElementById('confetti-canvas');
+    const ctx = confettiCanvas.getContext('2d');
+    let confettiParticles = [];
+    let confettiAnimId = null;
+
+    function resizeConfettiCanvas() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+    }
+    resizeConfettiCanvas();
+    window.addEventListener('resize', resizeConfettiCanvas);
+
+    const confettiColors = ['#FACC15', '#FEF08A', '#FF1E27', '#DC2626', '#CBD5E1', '#FFFFFF'];
+
+    function launchConfetti(count = 130) {
+      const origins = [
+        { x: confettiCanvas.width * 0.18, y: confettiCanvas.height * 0.18, angle: -0.65 },
+        { x: confettiCanvas.width * 0.82, y: confettiCanvas.height * 0.18, angle: -2.45 },
+        { x: confettiCanvas.width * 0.50, y: confettiCanvas.height * 0.10, angle: -Math.PI / 2 },
+      ];
+
+      for (let i = 0; i < count; i++) {
+        const origin = origins[i % origins.length];
+        const spread = (Math.random() - 0.5) * 1.15;
+        const speed = 5 + Math.random() * 11;
+        confettiParticles.push({
+          x: origin.x + (Math.random() - 0.5) * 40,
+          y: origin.y + (Math.random() - 0.5) * 20,
+          vx: Math.cos(origin.angle + spread) * speed,
+          vy: Math.sin(origin.angle + spread) * speed - Math.random() * 3,
+          w: 6 + Math.random() * 7,
+          h: 4 + Math.random() * 5,
+          color: confettiColors[Math.floor(Math.random() * confettiColors.length)],
+          rot: Math.random() * Math.PI * 2,
+          rotSpeed: (Math.random() - 0.5) * 0.22,
+          gravity: 0.22 + Math.random() * 0.08,
+          life: 1,
+          decay: 0.0045 + Math.random() * 0.004,
+        });
+      }
+
+      if (!confettiAnimId) animateConfetti();
+    }
+
+    function animateConfetti() {
+      ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      confettiParticles = confettiParticles.filter((p) => p.life > 0 && p.y < confettiCanvas.height + 40);
+
+      for (const p of confettiParticles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += p.gravity;
+        p.vx *= 0.99;
+        p.rot += p.rotSpeed;
+        p.life -= p.decay;
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+
+      if (confettiParticles.length > 0) {
+        confettiAnimId = requestAnimationFrame(animateConfetti);
+      } else {
+        confettiAnimId = null;
+        ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      }
+    }
+
+    document.getElementById('btn-confetti').addEventListener('click', () => launchConfetti(150));
+
+    // =========================================================================
+    // 3. SUBTLE HERO CONFETTI & OUTRO GOLD EMBERS
+    // =========================================================================
+    function populateAmbientParticles() {
+      const heroLayer = document.getElementById('hero-confetti-layer');
+      for (let i = 0; i < 20; i++) {
+        const piece = document.createElement('span');
+        piece.className = 'hero-confetti';
+        piece.style.left = Math.random() * 98 + '%';
+        piece.style.width = (4 + Math.random() * 5) + 'px';
+        piece.style.height = (6 + Math.random() * 6) + 'px';
+        piece.style.backgroundColor = confettiColors[i % confettiColors.length];
+        piece.style.animationDuration = (5 + Math.random() * 6) + 's';
+        piece.style.animationDelay = (-Math.random() * 8) + 's';
+        heroLayer.appendChild(piece);
+      }
+
+      const embersLayer = document.getElementById('embers-layer');
+      for (let i = 0; i < 22; i++) {
+        const ember = document.createElement('span');
+        ember.className = 'gold-ember';
+        ember.style.left = (4 + Math.random() * 92) + '%';
+        ember.style.animationDuration = (3.5 + Math.random() * 4.5) + 's';
+        ember.style.animationDelay = (-Math.random() * 5) + 's';
+        ember.style.transform = `scale(${0.6 + Math.random() * 0.9})`;
+        embersLayer.appendChild(ember);
+      }
+    }
+
+    // =========================================================================
+    // 4. MODE TOGGLE TABS (Web / Mobile 390px / HTML Email Code)
+    // =========================================================================
+    const tabs = document.querySelectorAll('.mode-tab');
+    const previewWrapper = document.getElementById('preview-wrapper');
+    const codeWrapper = document.getElementById('code-view-wrapper');
+    const emailCanvas = document.getElementById('email-canvas');
+    const mobileIndicator = document.getElementById('mobile-frame-indicator');
+
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const mode = tab.dataset.mode;
+        tabs.forEach((t) => {
+          t.classList.remove('tab-active');
+          t.classList.add('text-slate-300');
+        });
+        tab.classList.add('tab-active');
+        tab.classList.remove('text-slate-300');
+
+        if (mode === 'web') {
+          previewWrapper.classList.remove('hidden');
+          codeWrapper.classList.add('hidden');
+          mobileIndicator.classList.add('hidden');
+          emailCanvas.style.maxWidth = '680px';
+        } else if (mode === 'mobile') {
+          previewWrapper.classList.remove('hidden');
+          codeWrapper.classList.add('hidden');
+          mobileIndicator.classList.remove('hidden');
+          emailCanvas.style.maxWidth = '390px';
+        } else if (mode === 'code') {
+          previewWrapper.classList.add('hidden');
+          codeWrapper.classList.remove('hidden');
+        }
+      });
+    });
+
+    // =========================================================================
+    // 5. COPY HTML TO CLIPBOARD (iFrame-safe execCommand fallback)
+    // =========================================================================
+    const toast = document.getElementById('toast');
+    const toastMsg = document.getElementById('toast-msg');
+    let toastTimer = null;
+
+    function showToast(message) {
+      toastMsg.textContent = message;
+      toast.classList.remove('opacity-0', 'translate-y-3');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-3');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    function copyEmailHTML() {
+      const textarea = document.getElementById('raw-email-html');
+      textarea.classList.remove('hidden');
+      textarea.select();
+      textarea.setSelectionRange(0, 999999);
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch (e) {
+        ok = false;
+      }
+      textarea.classList.add('hidden');
+      showToast(ok ? 'HTML Email copied to clipboard!' : 'Ready — open HTML Email Code tab to copy.');
+    }
+
+    document.getElementById('btn-copy-html').addEventListener('click', copyEmailHTML);
+    document.getElementById('btn-copy-html-panel').addEventListener('click', copyEmailHTML);
+
+    // =========================================================================
+    // 6. INTERACTIVE 3D FLIP CARD (NFL Red Zone)
+    // =========================================================================
+    const redzoneInner = document.getElementById('redzone-flip-inner');
+    document.querySelectorAll('[data-flip="redzone"]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        redzoneInner.classList.toggle('is-flipped');
+      });
+    });
+
+    // Smooth note for Weekly Recap placeholder
+    document.getElementById('recap-cta-link').addEventListener('click', (e) => {
+      e.preventDefault();
+      showToast('Replace #weekly-recap with your published VFFL recap URL!');
+    });
+
+    // =========================================================================
+    // 7. SCROLL REVEAL + ANIMATED COUNT-UP SCORES + MARGIN BAR
+    // =========================================================================
+    function animateCounter(el) {
+      if (el.dataset.counted) return;
+      el.dataset.counted = 'true';
+      const target = parseFloat(el.dataset.target);
+      const duration = 1250;
+      const startTime = performance.now();
+
+      function tick(now) {
+        const progress = Math.min((now - startTime) / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        el.textContent = (target * eased).toFixed(2);
+        if (progress < 1) {
+          requestAnimationFrame(tick);
+        } else {
+          el.textContent = target.toFixed(2);
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            entry.target.querySelectorAll('.score-counter').forEach(animateCounter);
+            entry.target.querySelectorAll('.margin-bar').forEach((bar) => {
+              bar.style.width = bar.dataset.width;
+            });
+          }
+        });
+      },
+      { threshold: 0.15 }
+    );
+
+    document.querySelectorAll('.reveal-on-scroll').forEach((el) => observer.observe(el));
+
+    // =========================================================================
+    // 8. INIT ON LOAD
+    // =========================================================================
+    window.addEventListener('load', () => {
+      populateAmbientParticles();
+      setTimeout(() => launchConfetti(90), 350);
+    });
+  </script>
+</body>
+</html>
