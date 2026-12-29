@@ -126,6 +126,10 @@ export default function NavigationLinks({ isCommissioner }: { isCommissioner: bo
           <svg className="w-[20px] h-[20px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg>
           <span>Streaks</span>
         </Link>
+        <Link href="/vffl/hof/weekly-props" {...getLinkProps("/vffl/hof/weekly-props")}>
+          <svg className="w-[20px] h-[20px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M8 21h8m-4-4v4m-5-17h10l1 5a6 6 0 01-12 0l1-5zm-2 2H4a1 1 0 00-1 1v2a3 3 0 003 3h1m12-6h1a1 1 0 011 1v2a3 3 0 01-3 3h-1"></path></svg>
+          <span>Weekly Props</span>
+        </Link>
         <Link href="/vffl/front-office" {...getLinkProps("/vffl/front-office")}>
           <svg className="w-[20px] h-[20px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
           <span>Front Office</span>

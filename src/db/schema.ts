@@ -576,6 +576,43 @@ export const vfflVwWeeklyProps = vffl.view("vw_weekly_props", {
   supplemental: varchar("supplemental", { length: 255 }),
 }).existing();
 
+// Scoped Weekly Props View (VFFL 20-Team, Red Division, Black Division)
+export const vfflVwWeeklyPropsScoped = vffl.view("vw_weekly_props_scoped", {
+  scope: text("scope"),
+  seasonYear: integer("season_year"),
+  week: integer("week"),
+  leagueId: integer("league_id"),
+  leagueName: varchar("league_name", { length: 255 }),
+  award: text("award"),
+  definition: text("definition"),
+  managerId: integer("manager_id"),
+  managerName: text("manager_name"),
+  teamName: varchar("team_name", { length: 255 }),
+  playerId: integer("player_id"),
+  playerName: varchar("player_name", { length: 255 }),
+  playerPosition: varchar("player_position", { length: 10 }),
+  value: real("value"),
+  supplemental: text("supplemental"),
+  isPerfectOpt: boolean("is_perfect_opt"),
+}).existing();
+
+// Positional Weekly GOAT View (VFFL, Red, Black × ALL/QB/RB/WR/TE/D/ST/K)
+export const vfflVwWeeklyGoatByPosition = vffl.view("vw_weekly_goat_by_position", {
+  scope: text("scope"),
+  seasonYear: integer("season_year"),
+  week: integer("week"),
+  leagueName: text("league_name"),
+  positionBucket: text("position_bucket"),
+  playerId: integer("player_id"),
+  playerName: varchar("player_name", { length: 255 }),
+  playerPosition: varchar("player_position", { length: 10 }),
+  managerId: integer("manager_id"),
+  managerName: text("manager_name"),
+  teamName: text("team_name"),
+  actualFpts: real("actual_fpts"),
+  projFpts: real("proj_fpts"),
+}).existing();
+
 // The Transactions View
 export const vfflVwTransactions = vffl.view("vw_transactions", {
   groupId: varchar("group_id", { length: 255 }),
