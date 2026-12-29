@@ -210,4 +210,532 @@
       color: #fff;
     }
 
-    .week-btn.
+    .week-btn.active {
+      background: rgba(255, 30, 39, 0.16);
+      border-color: var(--red);
+      color: #fff;
+      box-shadow: 0 0 0 1px var(--red) inset;
+    }
+
+    .week-btn.playoff {
+      border-color: rgba(250, 204, 21, 0.35);
+    }
+
+    .week-btn.playoff.active {
+      background: rgba(250, 204, 21, 0.14);
+      border-color: var(--gold);
+      box-shadow: 0 0 0 1px var(--gold) inset;
+    }
+
+    .wk-num {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+
+    .wk-tag {
+      font-size: 11px;
+      color: var(--dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .week-btn.active .wk-tag {
+      color: var(--muted);
+    }
+
+    .week-btn.playoff .wk-tag {
+      color: var(--gold);
+    }
+
+    .future-stages {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .future-pill {
+      font-size: 11px;
+      font-weight: 700;
+      color: #64748B;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid #262630;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: not-allowed;
+      user-select: none;
+    }
+
+    .soon-badge {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--gold);
+      background: rgba(250, 204, 21, 0.12);
+      border: 1px solid rgba(250, 204, 21, 0.3);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .meta-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+
+    .meta-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tone-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 30, 39, 0.18);
+      color: #FCA5A5;
+      border: 1px solid rgba(255, 30, 39, 0.4);
+    }
+
+    .tone-pill.gold {
+      background: rgba(250, 204, 21, 0.15);
+      color: var(--gold);
+      border-color: rgba(250, 204, 21, 0.4);
+    }
+
+    .meta-desc {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .links-list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 600px) {
+      .links-list {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .link-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      transition: border-color 0.15s, color 0.15s;
+    }
+
+    a.link-item:hover {
+      border-color: var(--red);
+      color: #fff;
+    }
+
+    .link-item.disabled {
+      opacity: 0.7;
+      cursor: default;
+    }
+
+    .link-arrow {
+      color: var(--red);
+      font-size: 13px;
+    }
+
+    .output-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 600px) {
+      .output-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .output-field {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .output-field .lbl {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--dim);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .output-field code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: var(--gold);
+      word-break: break-all;
+    }
+
+    .mini-copy {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .mini-copy:hover {
+      color: #fff;
+      border-color: var(--muted);
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      flex: 1;
+      min-width: 220px;
+      background: var(--red);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 14px 20px;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .btn-primary:hover {
+      background: var(--red-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+
+    .btn-secondary {
+      background: var(--surface-elevated);
+      color: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--gold);
+      background: #2E2E3A;
+    }
+
+    .prompt-preview {
+      margin-top: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: var(--muted);
+      user-select: all;
+      cursor: text;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #14532D;
+      border: 1px solid var(--green);
+      color: #DCFCE7;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      z-index: 50;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">VFSN</div>
+        <div>
+          <h1>VFFL Dispatch Launcher</h1>
+          <p>Zero-wait control panel for @vffl-weekly-dispatch</p>
+        </div>
+      </div>
+      <a class="nav-link" href="/vffl">← VFFL Hub</a>
+    </header>
+
+    <section class="card">
+      <div class="section-label">
+        <span>1. Season (YYYY)</span>
+      </div>
+      <div class="season-row">
+        <div class="season-input-wrap">
+          <button class="step-btn" type="button" id="decSeason" aria-label="Previous season">−</button>
+          <input id="seasonInput" type="number" min="2020" max="2099" value="2026" />
+          <button class="step-btn" type="button" id="incSeason" aria-label="Next season">+</button>
+        </div>
+        <span class="season-hint">4-digit season year used for all VFSN URLs and output filename.</span>
+      </div>
+
+      <div class="section-label">
+        <span>2. Select Week (Determines Links &amp; Editorial Tone)</span>
+      </div>
+      <div class="week-grid" id="weekGrid"></div>
+
+      <div class="future-stages">
+        <span class="soon-badge">Tabled</span>
+        <span class="future-pill">Preseason</span>
+        <span class="future-pill">Pre-Draft</span>
+        <span class="future-pill">Post-Draft</span>
+        <span class="future-pill">Postseason</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-label">
+        <span>3. Dispatch Blueprint &amp; Source Links</span>
+      </div>
+
+      <div class="meta-box">
+        <div class="meta-title">
+          <span id="stageHeadline">2026 Season · Week 16</span>
+          <span id="tonePill" class="tone-pill gold">Championship</span>
+        </div>
+        <div class="meta-desc" id="stageDesc"></div>
+      </div>
+
+      <div class="links-list" id="linksList"></div>
+
+      <div class="output-grid">
+        <div class="output-field">
+          <div class="lbl">
+            <span>Vercel Public Filename</span>
+            <button class="mini-copy" type="button" id="copyFilename">Copy</button>
+          </div>
+          <code id="outFilename">vffl_2026_16_dispatch.html</code>
+        </div>
+        <div class="output-field">
+          <div class="lbl">
+            <span>Live Dispatch URL (For Outlook)</span>
+            <button class="mini-copy" type="button" id="copyLiveUrl">Copy</button>
+          </div>
+          <code id="outLiveUrl">https://vfsn.vercel.app/vffl_2026_16_dispatch.html</code>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn-primary" type="button" id="generateBtn">Generate Email</button>
+        <a class="btn-secondary" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Open Gemini ↗</a>
+      </div>
+
+      <div class="prompt-preview" id="promptPreview" title="Click to select prompt"></div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast">Copied to clipboard!</div>
+
+  <script>
+    const BASE = "https://vfsn.vercel.app";
+
+    const WEEK_META = {
+      1:  { tag: "Season Kickoff",  tone: "Kickoff Hype",      playoff: false, desc: "Welcoming and hyping everyone up for the start of a new VFFL season. Covers Matchups, Weekly Props, and Power Rankings.", sections: ["recap", "matchups", "props", "power"] },
+      2:  { tag: "Regular Season",  tone: "Regular Season",    playoff: false, desc: "Energetic regular-season recap covering Matchups, Weekly Props, Standings, and Power Rankings.", sections: ["recap", "matchups", "props", "standings", "power"] },
+      3:  { tag: "Regular Season",  tone: "Regular Season",    playoff: false, desc: "Energetic regular-season recap covering Matchups, Weekly Props, Standings, and Power Rankings.", sections: ["recap", "matchups", "props", "standings", "power"] },
+      4:  { tag: "Regular Season",  tone: "Regular Season",    playoff: false, desc: "Energetic regular-season recap covering Matchups, Weekly Props, Standings, and Power Rankings.", sections: ["recap", "matchups", "props", "standings", "power"] },
+      5:  { tag: "Regular Season",  tone: "Regular Season",    playoff: false, desc: "Energetic regular-season recap covering Matchups, Weekly Props, Standings, and Power Rankings.", sections: ["recap", "matchups", "props", "standings", "power"] },
+      6:  { tag: "Regular Season",  tone: "Regular Season",    playoff: false, desc: "Energetic regular-season recap covering Matchups, Weekly Props, Standings, and Power Rankings.", sections: ["recap", "matchups", "props", "standings", "power"] },
+      7:  { tag: "Midseason",       tone: "Midpoint Check-In", playoff: false, desc: "Mid-point of the season check-in (trends, risers/fallers, second-half outlook). Covers Matchups, Weekly Props, Standings, and Power Rankings.", sections: ["recap", "matchups", "props", "standings", "power"] },
+      8:  { tag: "Stretch Run",     tone: "Stretch Run",       playoff: false, desc: "Stretch-run recap covering Matchups, Weekly Props, Standings, and Power Rankings.", sections: ["recap", "matchups", "props", "standings", "power"] },
+      9:  { tag: "Stretch Run",     tone: "Stretch Run",       playoff: false, desc: "Stretch-run recap covering Matchups, Weekly Props, Standings, and Power Rankings.", sections: ["recap", "matchups", "props", "standings", "power"] },
+      10: { tag: "Stretch Run",     tone: "Stretch Run",       playoff: false, desc: "Stretch-run recap covering Matchups, Weekly Props, Standings, and Power Rankings.", sections: ["recap", "matchups", "props", "standings", "power"] },
+      11: { tag: "Stretch Run",     tone: "Stretch Run",       playoff: false, desc: "Stretch-run recap covering Matchups, Weekly Props, Standings, and Power Rankings.", sections: ["recap", "matchups", "props", "standings", "power"] },
+      12: { tag: "Playoff Push",    tone: "Tightening Race",   playoff: false, desc: "Tightening race tone covering Matchups, Weekly Props, Standings, Playoff Picture, and Power Rankings.", sections: ["recap", "matchups", "props", "standings", "playoffs", "power"] },
+      13: { tag: "Reg. Season End", tone: "Win-and-In Hype",   playoff: false, desc: "Hyping everyone up for the final week of the regular season. Covers Matchups, Weekly Props, Playoff Picture, Standings, and Power Rankings.", sections: ["recap", "matchups", "props", "playoffs", "standings", "power"] },
+      14: { tag: "Wild Card",       tone: "Wild Card Round",   playoff: true,  desc: "Playoff urgency tone for the Wild Card round. Covers Matchups, Weekly Props, and Playoff Picture.", sections: ["recap", "matchups", "props", "playoffs"] },
+      15: { tag: "Semifinals",      tone: "Semifinals Hype",   playoff: true,  desc: "High-stakes hype for the semifinals round. Covers Matchups, Weekly Props, and Playoff Picture.", sections: ["recap", "matchups", "props", "playoffs"] },
+      16: { tag: "Championship",    tone: "Championship",      playoff: true,  desc: "Extra fanfare congratulating the champions and celebrating the title finish. Covers Matchups and Weekly Props.", sections: ["recap", "matchups", "props"] }
+    };
+
+    let selectedWeek = 16;
+
+    const seasonInput = document.getElementById("seasonInput");
+    const weekGrid = document.getElementById("weekGrid");
+    const stageHeadline = document.getElementById("stageHeadline");
+    const tonePill = document.getElementById("tonePill");
+    const stageDesc = document.getElementById("stageDesc");
+    const linksList = document.getElementById("linksList");
+    const outFilename = document.getElementById("outFilename");
+    const outLiveUrl = document.getElementById("outLiveUrl");
+    const promptPreview = document.getElementById("promptPreview");
+    const toast = document.getElementById("toast");
+
+    let toastTimer;
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("show"), 2400);
+    }
+
+    async function copyText(text, msg) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(msg);
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast(msg);
+      }
+    }
+
+    function buildSectionLinks(season, week) {
+      return {
+        recap:     { label: "Weekly Recap",    url: `${BASE}/vffl/weekly-recaps?season=${season}&week=${week}` },
+        matchups:  { label: "Matchups",        url: `${BASE}/vffl/box-score?season=${season}&week=${week}` },
+        standings: { label: "Standings",       url: `${BASE}/vffl/standings?season=${season}&week=${week}` },
+        power:     { label: "Power Rankings",  url: `${BASE}/vffl/power-rankings?season=${season}&week=${week}` },
+        playoffs:  { label: "Playoff Picture", url: `${BASE}/vffl/standings?season=${season}&week=${week}&view=PLAYOFFS` },
+        props:     { label: "Weekly Props",    url: null }
+      };
+    }
+
+    function renderGrid() {
+      weekGrid.innerHTML = "";
+      for (let w = 1; w <= 16; w++) {
+        const meta = WEEK_META[w];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `week-btn${meta.playoff ? " playoff" : ""}${w === selectedWeek ? " active" : ""}`;
+        btn.innerHTML = `<span class="wk-num">Week ${w}</span><span class="wk-tag">${meta.tag}</span>`;
+        btn.addEventListener("click", () => {
+          selectedWeek = w;
+          renderGrid();
+          updatePreview();
+        });
+        weekGrid.appendChild(btn);
+      }
+    }
+
+    function getSeason() {
+      const val = parseInt(seasonInput.value, 10);
+      return Number.isFinite(val) && val >= 2000 && val <= 2099 ? val : 2026;
+    }
+
+    function getPrompt() {
+      const season = getSeason();
+      return `@vffl-weekly-dispatch Generate the ${season} Week ${selectedWeek} VFFL weekly dispatch.`;
+    }
+
+    function updatePreview() {
+      const season = getSeason();
+      const meta = WEEK_META[selectedWeek];
+      const allLinks = buildSectionLinks(season, selectedWeek);
+
+      stageHeadline.textContent = `${season} Season · Week ${selectedWeek}`;
+      tonePill.textContent = meta.tone;
+      tonePill.className = `tone-pill${meta.playoff ? " gold" : ""}`;
+      stageDesc.textContent = meta.desc;
+
+      linksList.innerHTML = meta.sections.map((key) => {
+        const item = allLinks[key];
+        if (!item.url) {
+          return `<div class="link-item disabled"><span>${item.label}</span><span class="soon-badge">Coming Soon</span></div>`;
+        }
+        return `<a class="link-item" href="${item.url}" target="_blank" rel="noopener noreferrer"><span>${item.label}</span><span class="link-arrow">↗</span></a>`;
+      }).join("");
+
+      const filename = `vffl_${season}_${selectedWeek}_dispatch.html`;
+      outFilename.textContent = filename;
+      outLiveUrl.textContent = `${BASE}/${filename}`;
+      promptPreview.textContent = getPrompt();
+    }
+
+    seasonInput.addEventListener("input", updatePreview);
+    document.getElementById("decSeason").addEventListener("click", () => {
+      seasonInput.value = getSeason() - 1;
+      updatePreview();
+    });
+    document.getElementById("incSeason").addEventListener("click", () => {
+      seasonInput.value = getSeason() + 1;
+      updatePreview();
+    });
+
+    document.getElementById("generateBtn").addEventListener("click", () => {
+      copyText(getPrompt(), "Prompt copied! Paste into Gemini.");
+    });
+    document.getElementById("copyFilename").addEventListener("click", () => {
+      copyText(outFilename.textContent, "Filename copied!");
+    });
+    document.getElementById("copyLiveUrl").addEventListener("click", () => {
+      copyText(outLiveUrl.textContent, "Live Vercel URL copied!");
+    });
+
+    renderGrid();
+    updatePreview();
+  </script>
+</body>
+</html>
+```[cite: 1]
