@@ -17,6 +17,7 @@ import ThisWeekInHistory from "@/components/vffl/ThisWeekInHistory";
 import WeeklyProps from "@/components/vffl/WeeklyProps";
 import TransactionsWire from "@/components/vffl/TransactionsWire";
 import InjuryReport from "@/components/vffl/InjuryReport";
+import { resolveDefaultWeekForSeason } from "@/lib/vffl/default-week";
 import type { DivisionKey } from "./mockData";
 
 export const dynamic = "force-dynamic";
@@ -49,6 +50,7 @@ async function resolveSeasonAndWeekContext(
         name: vfflLeagues.name,
         seasonYear: vfflLeagues.seasonYear,
         currentWeek: vfflLeagues.currentWeek,
+        regSeasonCount: vfflLeagues.regSeasonCount,
       })
       .from(vfflLeagues)
       .orderBy(desc(vfflLeagues.seasonYear), desc(vfflLeagues.currentWeek)),
@@ -75,14 +77,11 @@ async function resolveSeasonAndWeekContext(
   const defaultSeason = latestLeague?.seasonYear ?? new Date().getFullYear();
   const rawWeek = latestLeague?.currentWeek ?? 1;
 
-  // Determine current day of week in US Eastern Time
-  const easternWeekday = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
-    weekday: "short",
-  }).format(new Date());
-
-  const isTuesday = easternWeekday === "Tue";
-  const defaultWeek = isTuesday ? Math.max(1, rawWeek - 1) : rawWeek;
+  const { defaultWeek } = await resolveDefaultWeekForSeason(
+    defaultSeason,
+    rawWeek,
+    latestLeague?.regSeasonCount
+  );
 
   const seasonYear =
     requestedSeason && !Number.isNaN(requestedSeason)

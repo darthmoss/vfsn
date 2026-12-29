@@ -20,6 +20,7 @@ import PlayoffBracket from "@/components/vffl/playoffs/PlayoffBracket";
 import PlayoffUndercard from "@/components/vffl/playoffs/PlayoffUndercard";
 import RoundRobinBoard from "@/components/vffl/playoffs/RoundRobinBoard";
 import NonPlayoffGames from "@/components/vffl/playoffs/NonPlayoffGames";
+import { resolveDefaultWeekForSeason } from "@/lib/vffl/default-week";
 import type { DivisionKey } from "@/app/vffl/current-week/mockData";
 import {
   getManagerInitials,
@@ -101,13 +102,12 @@ async function resolveSeasonAndWeekContext(
   const defaultSeason = latestLeague?.seasonYear ?? new Date().getFullYear();
   const rawWeek = latestLeague?.currentWeek ?? 1;
 
-  // Determine current day of week in US Eastern Time (hold Tuesday at current_week - 1)
-  const easternWeekday = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
-    weekday: "short",
-  }).format(new Date());
-  const isTuesday = easternWeekday === "Tue";
-  const defaultWeek = isTuesday ? Math.max(1, rawWeek - 1) : rawWeek;
+  const { defaultWeek, isTuesday, isFinalWeekCompleted } =
+    await resolveDefaultWeekForSeason(
+      defaultSeason,
+      rawWeek,
+      latestLeague?.regSeasonCount
+    );
 
   const seasonYear =
     requestedSeason && !Number.isNaN(requestedSeason)
@@ -154,9 +154,12 @@ async function resolveSeasonAndWeekContext(
   }
 
   // When viewing the active in-progress week (Wed–Mon), exclude the selected week from cumulative calculations (Weeks 1..N-1).
-  // On Tuesday (when the active week is complete) or for any historical week, include through Week N.
+  // On Tuesday (when the active week is complete), once the final playoff week is complete, or for any historical week, include through Week N.
   const effectiveCompletedWeek =
-    seasonYear === defaultSeason && week >= defaultWeek && !isTuesday
+    seasonYear === defaultSeason &&
+    week >= defaultWeek &&
+    !isTuesday &&
+    !isFinalWeekCompleted
       ? Math.max(0, defaultWeek - 1)
       : week;
 

@@ -3,6 +3,7 @@ import sys
 import datetime
 import subprocess
 import psycopg2
+from espn_api.football import League
 from dotenv import load_dotenv
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -38,6 +39,29 @@ def query_latest_league_state(target_year=None):
     cursor.close()
     conn.close()
     return row
+
+
+def query_espn_week_bounds(year):
+    """Return (nfl_week, final_scoring_period) from ESPN so Championship Week cutover is detected."""
+    league_id = os.getenv("ESPN_LEAGUE_ID_RED") or os.getenv("ESPN_LEAGUE_ID_BLACK")
+    espn_s2 = os.getenv("ESPN_S2")
+    swid = os.getenv("ESPN_SWID")
+    if not league_id:
+        return None, None
+    try:
+        league = League(
+            league_id=int(league_id),
+            year=int(year),
+            espn_s2=espn_s2,
+            swid=swid,
+        )
+        return (
+            getattr(league, "nfl_week", None),
+            getattr(league, "finalScoringPeriod", None),
+        )
+    except Exception as e:
+        print(f"Warning: Could not query ESPN week bounds ({e}); falling back to current_week - 1.")
+        return None, None
 
 
 def run_step(command):
@@ -96,8 +120,22 @@ def main():
         completed_week = cli_week
         print(f"Using explicit CLI completed_week={completed_week} (ESPN current_week={current_week}).")
     else:
-        completed_week = str(max(1, current_week - 1))
-        print(f"Resolved ESPN current_week={current_week} -> completed_week={completed_week} for finalization.")
+        nfl_week, final_scoring_period = query_espn_week_bounds(year)
+        if (
+            nfl_week is not None
+            and final_scoring_period is not None
+            and current_week >= int(final_scoring_period)
+            and int(nfl_week) > int(final_scoring_period)
+        ):
+            completed_week = str(current_week)
+            print(
+                f"Detected Championship Week completion (ESPN current_week={current_week}, "
+                f"finalScoringPeriod={final_scoring_period}, nfl_week={nfl_week}) "
+                f"-> completed_week={completed_week} for finalization."
+            )
+        else:
+            completed_week = str(max(1, current_week - 1))
+            print(f"Resolved ESPN current_week={current_week} -> completed_week={completed_week} for finalization.")
 
     # 4. Execute Tier 3 Cutover Sequence
     pipeline_scripts = [

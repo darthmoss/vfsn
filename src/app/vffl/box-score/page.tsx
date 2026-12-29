@@ -17,6 +17,7 @@ import BoxScoreSnapshot, {
 } from "@/components/vffl/BoxScoreSnapshot";
 import BoxScoreTeamCard from "@/components/vffl/BoxScoreTeamCard";
 import type { MatchupRosterRow } from "@/components/vffl/BoxScorePlayerRow";
+import { resolveDefaultWeekForSeason } from "@/lib/vffl/default-week";
 import type { DivisionKey } from "@/app/vffl/current-week/mockData";
 
 export const dynamic = "force-dynamic";
@@ -85,13 +86,11 @@ async function resolveSeasonAndWeekContext(
   const defaultSeason = latestLeague?.seasonYear ?? new Date().getFullYear();
   const rawWeek = latestLeague?.currentWeek ?? 1;
 
-  // Determine current day of week in US Eastern Time (hold Tuesday at current_week - 1)
-  const easternWeekday = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
-    weekday: "short",
-  }).format(new Date());
-  const isTuesday = easternWeekday === "Tue";
-  const defaultWeek = isTuesday ? Math.max(1, rawWeek - 1) : rawWeek;
+  const { defaultWeek } = await resolveDefaultWeekForSeason(
+    defaultSeason,
+    rawWeek,
+    latestLeague?.regSeasonCount
+  );
 
   const seasonYear =
     requestedSeason && !Number.isNaN(requestedSeason)
