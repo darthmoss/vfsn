@@ -1,25 +1,65 @@
 WITH
     active_week_cutoff AS (
         SELECT
-            leagues.season_year,
-            leagues.league_id,
+            base.season_year,
+            base.league_id,
             CASE
-                WHEN EXTRACT(
-                    ISODOW
-                    FROM
-                        (CURRENT_TIMESTAMP AT TIME ZONE 'America/New_York')
-                ) = 2 THEN leagues.current_week - 1
-                ELSE leagues.current_week
+                WHEN base.is_tuesday AND NOT base.is_final_week_completed
+                    THEN GREATEST(1, base.current_week - 1)
+                ELSE base.current_week
             END AS active_week,
-            (
-                EXTRACT(
-                    ISODOW
-                    FROM
-                        (CURRENT_TIMESTAMP AT TIME ZONE 'America/New_York')
-                ) = 2
-            ) AS is_tuesday
-        FROM
-            vffl.leagues
+            (base.is_tuesday OR base.is_final_week_completed) AS is_tuesday
+        FROM (
+            SELECT
+                leagues.season_year,
+                leagues.league_id,
+                leagues.current_week,
+                (
+                    EXTRACT(
+                        ISODOW
+                        FROM
+                            (CURRENT_TIMESTAMP AT TIME ZONE 'America/New_York')
+                    ) = 2
+                ) AS is_tuesday,
+                (
+                    leagues.current_week >= (
+                        COALESCE(
+                            NULLIF(leagues.reg_season_count, 0),
+                            CASE
+                                WHEN leagues.season_year <= 2025 THEN 14
+                                ELSE 13
+                            END
+                        ) + 3
+                    )
+                    AND (
+                        EXISTS (
+                            SELECT 1
+                            FROM vffl.weekly_recaps wr
+                            WHERE wr.season_year = leagues.season_year
+                              AND wr.week = leagues.current_week
+                        )
+                        OR (
+                            EXISTS (
+                                SELECT 1
+                                FROM nfl.games g
+                                WHERE g.season_year = leagues.season_year
+                                  AND g.season_type = 2
+                                  AND g.week = leagues.current_week
+                            )
+                            AND NOT EXISTS (
+                                SELECT 1
+                                FROM nfl.games g
+                                WHERE g.season_year = leagues.season_year
+                                  AND g.season_type = 2
+                                  AND g.week = leagues.current_week
+                                  AND UPPER(g.status) <> 'STATUS_FINAL'
+                            )
+                        )
+                    )
+                ) AS is_final_week_completed
+            FROM
+                vffl.leagues
+        ) base
     ),
     weekly_outcomes AS (
         SELECT
