@@ -4,6 +4,30 @@ import psycopg2
 from espn_api.football import League
 from dotenv import load_dotenv
 
+BENCH_SLOTS = {'BE', 'Bench', 'IR', '20', '21'}
+
+
+def compute_starter_projected_points(lineup, fallback_projected=0.0):
+    """Sum static pre-game projections for starting lineup slots.
+
+    ESPN's BoxScore.home_projected / away_projected uses `totalProjectedPointsLive`
+    whenever `week == current_week` (including permanently on Championship Week),
+    which converges to actual points as games finish. Summing starter `projected_points`
+    preserves true pre-game projections during live games and Championship Week.
+    """
+    if lineup:
+        starters = [
+            p for p in lineup
+            if str(getattr(p, 'slot_position', '')) not in BENCH_SLOTS
+        ]
+        if starters:
+            return round(
+                sum((getattr(p, 'projected_points', 0.0) or 0.0) for p in starters),
+                2,
+            )
+    return fallback_projected
+
+
 # --- Translation Function ---
 def get_descriptive_matchup_type(raw_type, week, reg_season_count, away_manager_id, prev_home_label, prev_away_label, is_paired_bye=False):
     if raw_type == 'NONE':
@@ -155,8 +179,14 @@ for league_id in league_ids:
         away_manager_id = team_to_manager_id.get(away_team.team_id) if away_team else None
         
         raw_matchup_type = getattr(matchup, 'matchup_type', 'NONE')
-        home_proj = getattr(matchup, 'home_projected', 0.0)
-        away_proj = getattr(matchup, 'away_projected', 0.0)
+        home_proj = compute_starter_projected_points(
+            getattr(matchup, 'home_lineup', None),
+            getattr(matchup, 'home_projected', 0.0),
+        )
+        away_proj = compute_starter_projected_points(
+            getattr(matchup, 'away_lineup', None),
+            getattr(matchup, 'away_projected', 0.0),
+        )
 
         # Backward-looking Semifinals check for the 3rd place "Money Game"
         prev_home_label = None
